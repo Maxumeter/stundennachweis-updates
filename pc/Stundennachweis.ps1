@@ -2633,9 +2633,17 @@ function Start-App([string]$Modus) {
         $eJahr.Text = 'Jahreszahl im Pfad automatisch anpassen (im neuen Jahr die neue Datei)'
         $eJahr.Location = New-Object System.Drawing.Point(12, 76)
         $eJahr.AutoSize = $true
-        $eErgebnis = New-Object System.Windows.Forms.Label
+        # Mehrzeiliges, nur-lesbares Feld mit Bildlaufleiste - laenger Text wird nicht abgeschnitten
+        $eErgebnis = New-Object System.Windows.Forms.TextBox
         $eErgebnis.Location = New-Object System.Drawing.Point(12, 108)
         $eErgebnis.Size = New-Object System.Drawing.Size(536, 82)
+        $eErgebnis.Multiline = $true
+        $eErgebnis.ReadOnly = $true
+        $eErgebnis.WordWrap = $true
+        $eErgebnis.ScrollBars = 'Vertical'
+        $eErgebnis.BorderStyle = 'None'
+        $eErgebnis.BackColor = [System.Drawing.SystemColors]::Control
+        $eErgebnis.TabStop = $false
         $ePruefen = New-Object System.Windows.Forms.Button
         $ePruefen.Text = 'Pr' + [char]0x00FC + 'fen'
         $ePruefen.Location = New-Object System.Drawing.Point(12, 194)
