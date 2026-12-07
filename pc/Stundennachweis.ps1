@@ -93,7 +93,7 @@ function Get-Standardeinstellungen {
     return [ordered]@{
         ProjektstundenEintragen = $true
         Pause = '0:45'; PauseBisSechsStunden = '0:15'
-        TageRueckwirkend = 14; FensterSekunden = 30
+        TageRueckwirkend = 14; FensterSekunden = 30; FensterBeimStart = $true
         WochenendeUeberspringen = $true; FeiertageUeberspringen = $true
         HotspotBeimStart = $true; ExcelWarnungNachMinuten = 60
         HotspotAusNachUebertragung = $true; HotspotAusVerzoegerungMinuten = 3
@@ -1751,6 +1751,12 @@ function Start-Hintergrund([string]$Was) {
 
 function Start-Hintergrundsync { Start-Hintergrund 'Sync' }
 
+function Test-FensterBeimStart {
+    # Standard: an. Ist es aus, geht das Fenster beim Anmelden/Entsperren nicht auf - nur ueber das Uhr-Symbol.
+    if ($Einst.PSObject.Properties['FensterBeimStart']) { return [bool]$Einst.FensterBeimStart }
+    return $true
+}
+
 function Test-HotspotBeimStart {
     # Standard: an. Abschalten im Fenster "Einstellungen"
     return -not ($Einst.PSObject.Properties['HotspotBeimStart'] -and $Einst.HotspotBeimStart -eq $false)
@@ -2712,6 +2718,7 @@ function Start-App([string]$Modus) {
         $oSek      = New-EinstFeld 300 368 50
         $oLSek2    = New-EinstLabel 'Sekunden' 356 368
         $oHotAus   = New-EinstHaken ('Hotspot nach ' + [char]0x00DC + 'bertragung ausschalten') 12 398
+        $oFensterStart = New-EinstHaken 'Fenster beim Anmelden anzeigen' 300 398
         $oLHotMin  = New-EinstLabel ('Verz' + [char]0x00F6 + 'gerung') 12 428
         $oHotMin   = New-EinstFeld 300 428 50
         $oLHotMin2 = New-EinstLabel 'Minuten' 356 428
@@ -2721,7 +2728,7 @@ function Start-App([string]$Modus) {
         $oVerb.Location = New-Object System.Drawing.Point(190, 457)
         $oVerb.Width = 230
         [void]$oVerb.Items.AddRange(@('Nur WLAN', 'Nur Bluetooth', 'WLAN und Bluetooth'))
-        $optionen = @($eLinie2, $oLPause, $oPause, $oLPause6, $oPause6, $oProjekt, $oHotspot, $oWoche, $oFeier, $oLWarn, $oWarn, $oLWarn2, $oAutoZu, $oSek, $oLSek2, $oHotAus, $oLHotMin, $oHotMin, $oLHotMin2, $oLVerb, $oVerb)
+        $optionen = @($eLinie2, $oLPause, $oPause, $oLPause6, $oPause6, $oProjekt, $oHotspot, $oWoche, $oFeier, $oLWarn, $oWarn, $oLWarn2, $oAutoZu, $oSek, $oLSek2, $oHotAus, $oFensterStart, $oLHotMin, $oHotMin, $oLHotMin2, $oLVerb, $oVerb)
 
         $ladeOptionen = {
             $o = Get-Einstellungen
@@ -2730,6 +2737,7 @@ function Start-App([string]$Modus) {
             $oWoche.Checked = [bool]$o.WochenendeUeberspringen; $oFeier.Checked = [bool]$o.FeiertageUeberspringen
             $oWarn.Text = [string]$o.ExcelWarnungNachMinuten; $oSek.Text = [string]$o.FensterSekunden
             $oAutoZu.Checked = [bool](Get-FensterEinst).AutomatischSchliessen
+            $oFensterStart.Checked = [bool]$o.FensterBeimStart
             $oHotAus.Checked = [bool]$o.HotspotAusNachUebertragung; $oHotMin.Text = [string]$o.HotspotAusVerzoegerungMinuten
             $v = if ($o.PSObject.Properties['Verbindung'] -and $o.Verbindung) { [string]$o.Verbindung } else { 'BEIDES' }
             $oVerb.SelectedIndex = @{ 'WLAN' = 0; 'BT' = 1; 'BEIDES' = 2 }[$v]
@@ -2755,6 +2763,7 @@ function Start-App([string]$Modus) {
             $e4.Optionen['FeiertageUeberspringen'] = $oFeier.Checked
             $e4.Optionen['ExcelWarnungNachMinuten'] = [int]$oWarn.Text.Trim()
             $e4.Optionen['FensterSekunden'] = [int]$oSek.Text.Trim()
+            $e4.Optionen['FensterBeimStart'] = $oFensterStart.Checked
             $e4.AutomatischSchliessen = $oAutoZu.Checked
             $e4.Optionen['HotspotAusNachUebertragung'] = $oHotAus.Checked
             $e4.Optionen['HotspotAusVerzoegerungMinuten'] = [int]$oHotMin.Text.Trim()
@@ -2995,7 +3004,7 @@ function Start-App([string]$Modus) {
                 $tray.Visible = $false
                 [System.Windows.Forms.Application]::Exit()
             }
-            if ($evPruefen.WaitOne(0) -and (& $brauchtBeginn)) { & $zeigen }
+            if ($evPruefen.WaitOne(0) -and (& $brauchtBeginn) -and (Test-FensterBeimStart)) { & $zeigen }
         })
         $post.Start()
 
@@ -3011,7 +3020,7 @@ function Start-App([string]$Modus) {
             $usStart.Gemeldet = $true
             try { ($usStart | ConvertTo-Json) | Set-Content -LiteralPath $UpdateStatusDatei -Encoding UTF8 } catch { }
         }
-        if ($Modus -eq 'Zeigen' -or (& $brauchtBeginn)) { & $zeigen }
+        if ($Modus -eq 'Zeigen' -or ((& $brauchtBeginn) -and (Test-FensterBeimStart))) { & $zeigen }
         # Noch keine Excel-Datei gewaehlt? Dann gleich die Einstellungen oeffnen.
         if (-not (Get-DateiVorlage)) {
             Write-Protokoll 'Keine Excel-Datei eingestellt - oeffne die Einstellungen.'
