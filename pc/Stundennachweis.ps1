@@ -1165,7 +1165,15 @@ function Get-HotspotManager {
     $null = [Windows.Networking.Connectivity.NetworkInformation, Windows.Networking.Connectivity, ContentType = WindowsRuntime]
     $null = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager, Windows.Networking.NetworkOperators, ContentType = WindowsRuntime]
     $profil = [Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile()
-    if (-not $profil) { throw 'Der PC hat gerade keine Netzwerkverbindung. Der Windows-Hotspot braucht eine bestehende Verbindung (LAN oder WLAN).' }
+    if (-not $profil) {
+        # Ausweg: irgendein verbundenes Profil mit Netzwerkadapter (z. B. kurz nach dem Anmelden)
+        try {
+            foreach ($pr in [Windows.Networking.Connectivity.NetworkInformation]::GetConnectionProfiles()) {
+                if ($pr -and $pr.NetworkAdapter -and $pr.GetNetworkConnectivityLevel() -ne [Windows.Networking.Connectivity.NetworkConnectivityLevel]::None) { $profil = $pr; break }
+            }
+        } catch { }
+    }
+    if (-not $profil) { throw 'Noch keine Netzwerkverbindung. Der Windows-Hotspot braucht eine bestehende Verbindung (LAN oder WLAN) - neuer Versuch folgt.' }
     return [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profil)
 }
 
@@ -1844,6 +1852,7 @@ function Start-App([string]$Modus) {
         $script:HotspotAusUm = $null          # Zeitpunkt, zu dem der Hotspot nach einer Uebertragung aus soll
         $script:HotspotErledigt = $false      # heute bereits nach Uebertragung ausgeschaltet
         $script:HotspotTag = (Get-Date).Date
+        $script:HotspotSeitStart = Get-Date       # fuer haeufige Wiederholung in den ersten Minuten
         if ((Test-WlanUebertragung) -and (Test-HotspotBeimStart)) { Start-Hintergrund 'Hotspot' }
         # Reste eines Updates aufraeumen und nach einer neuen Version schauen
         Get-ChildItem -LiteralPath $PSScriptRoot -Recurse -Filter '*.alt' -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
@@ -1974,10 +1983,17 @@ function Start-App([string]$Modus) {
                 Start-Hintergrund 'HotspotAus'
                 Write-Protokoll 'Hotspot nach der Uebertragung vom Handy ausgeschaltet.'
             }
-            # Hotspot alle 10 Minuten pruefen und notfalls wieder einschalten (nicht, wenn bewusst aus)
-            if ((Test-WlanUebertragung) -and (Test-HotspotBeimStart) -and -not $script:HotspotErledigt -and $null -eq $script:HotspotAusUm -and ((Get-Date) - $script:LetzterHotspot).TotalMinutes -ge 10) {
-                $script:LetzterHotspot = Get-Date
-                Start-Hintergrund 'Hotspot'
+            # Hotspot einschalten/anhalten (nicht, wenn bewusst aus)
+            if ((Test-WlanUebertragung) -and (Test-HotspotBeimStart) -and -not $script:HotspotErledigt -and $null -eq $script:HotspotAusUm) {
+                $hsStatus = Get-HotspotInfo
+                $istAn = ($hsStatus -and $hsStatus.Status -eq 'an')
+                # Ist der Hotspot noch nicht an (z. B. Netzwerk nach dem Anmelden noch nicht bereit):
+                # in den ersten 5 Minuten alle 30 s erneut versuchen, danach wie ueblich alle 10 Minuten.
+                $wartezeit = if ($istAn) { 10 } elseif (((Get-Date) - $script:HotspotSeitStart).TotalMinutes -lt 5) { 0.5 } else { 10 }
+                if (((Get-Date) - $script:LetzterHotspot).TotalMinutes -ge $wartezeit) {
+                    $script:LetzterHotspot = Get-Date
+                    Start-Hintergrund 'Hotspot'
+                }
             }
             # Alle 60 Sekunden zusaetzlich per Bluetooth beim gekoppelten Handy nachsehen
             if ((Test-BluetoothUebertragung) -and ((Get-Date) - $script:LetzteBt).TotalSeconds -ge 60) {
