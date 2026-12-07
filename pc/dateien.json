@@ -6,11 +6,11 @@
     },
     {
       "pfad": "Stundennachweis.ps1",
-      "sha256": "eabaeac738bef2241fddbb71a624085148aeae98f0fc05fdaccb884e4b489b44"
+      "sha256": "baa5e13f3d96f00a497b112100067b9a7df4264203ea6f854f36c70c91f14732"
     },
     {
       "pfad": "version.json",
-      "sha256": "a4fd1d4e0592236dd045ea4ae0f7cf0b58caaae4963b43f53c7bb13e6143edee"
+      "sha256": "c844044c3a4427ff3e7032946cb784ce1abbebc09e50bebe9028330efae86222"
     }
   ]
 }

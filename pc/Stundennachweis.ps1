@@ -1623,7 +1623,7 @@ th { background: #eef4fa; }
 
 <h2 id="buero">4. Ein Tag im B&uuml;ro</h2>
 <ol>
-<li><b>Anmelden:</b> Oben rechts erscheint das Fenster mit der aktuellen Uhrzeit als Arbeitsbeginn. Bei Bedarf &uuml;berschreiben, <b>Eintragen</b>.</li>
+<li><b>Kommen/Gehen</b> werden &uuml;ber die App erfasst und automatisch an den PC &uuml;bertragen. Das PC-Fenster zeigt nur noch die Zeiten und Stunden an.</li>
 <li>Darunter steht das <b>Arbeitsende des Vortags</b> &ndash; kurz pr&uuml;fen und bei Bedarf korrigieren.</li>
 <li>W&auml;hrend des Tages zeigt das Fenster die Stunden von heute, der Woche und je Projekt.</li>
 <li><b>Feierabend: PC herunterfahren.</b> Die Uhrzeit wird als Arbeitsende eingetragen, dazu Pause und Projektstunden. Nur sperren (Windows-Taste + L) z&auml;hlt nicht als Feierabend.</li>
@@ -1673,8 +1673,8 @@ th { background: #eef4fa; }
 
 <h2 id="korrektur">9. Korrigieren</h2>
 <ul>
-<li><b>Arbeitsbeginn heute:</b> im Fenster &uuml;berschreiben, <b>Eintragen</b>.</li>
-<li><b>Arbeitsende gestern:</b> im Fenster in der Zeile &bdquo;Arbeitsende &hellip;&ldquo; &uuml;berschreiben, <b>Eintragen</b>.</li>
+<li><b>Arbeitsbeginn heute:</b> in der App korrigieren (KOMMEN erneut oder unter &bdquo;Erfasste Tage&ldquo;).</li>
+<li><b>Arbeitsende gestern:</b> in der App unter &bdquo;Erfasste Tage&ldquo; korrigieren.</li>
 <li><b>Andere Tage:</b> in der App unter &bdquo;Erfasste Tage&ldquo; antippen und &auml;ndern &ndash; oder direkt in der Excel-Datei.</li>
 <li>Was du in Excel von Hand &auml;nderst, &uuml;berschreibt das Programm nicht (au&szlig;er es kommen sp&auml;ter Zeiten vom Handy f&uuml;r diesen Tag).</li>
 </ul>
@@ -1897,6 +1897,7 @@ function Start-App([string]$Modus) {
         $tb.Location = New-Object System.Drawing.Point(12, 46)
         $tb.Width = 70
         $tb.TextAlign = 'Center'
+        $tb.ReadOnly = $true
 
         # Gesamtstunden des Tages bis jetzt (Beginn bis aktuelle Uhrzeit, Pause abgezogen)
         $lblGesamt = New-Object System.Windows.Forms.Label
@@ -2002,25 +2003,10 @@ function Start-App([string]$Modus) {
             }
         })
 
-        $ok = New-Object System.Windows.Forms.Button
-        $ok.Text = 'Eintragen'
-        $ok.Location = New-Object System.Drawing.Point(92, 44)
-        $ok.Size = New-Object System.Drawing.Size(100, 30)
-
-        $spaeter = New-Object System.Windows.Forms.Button
-        $spaeter.Text = 'Sp' + [char]0x00E4 + 'ter'
-        $spaeter.Location = New-Object System.Drawing.Point(198, 44)
-        $spaeter.Size = New-Object System.Drawing.Size(90, 30)
-
         $sekunden = 30
         if ($Einst.FensterSekunden) { $sekunden = [int]$Einst.FensterSekunden }
 
-        $cb = New-Object System.Windows.Forms.CheckBox
-        $cb.Text = ('Automatisch schlie' + [char]0x00DF + 'en nach {0} s') -f $sekunden
-        $cb.Location = New-Object System.Drawing.Point(12, 84)
-        $cb.AutoSize = $true
         $fe = Get-FensterEinst
-        $cb.Checked = $fe.AutomatischSchliessen
 
         # Eingabefelder, die sich das Fenster merkt
         $felder = @()
@@ -2050,9 +2036,8 @@ function Start-App([string]$Modus) {
         $lblEndeHinweis.Size = New-Object System.Drawing.Size(140, 20)
         $lblEndeHinweis.ForeColor = [System.Drawing.SystemColors]::GrayText
         $lblEndeHinweis.Font = New-Object System.Drawing.Font('Segoe UI', 9)
-        $tip.SetToolTip($tbEnde, 'Arbeitsende des letzten Arbeitstags. Aendern und mit "Eintragen" uebernehmen - Pause und Projektstunden werden neu berechnet.')
-        $tbEnde.Add_KeyDown({ & $stoppen })
-        $tbEnde.Add_MouseDown({ & $stoppen })
+        $tbEnde.ReadOnly = $true
+        $tip.SetToolTip($tbEnde, 'Arbeitsende des letzten Arbeitstags (zur Anzeige). Korrigieren in der App unter "Erfasste Tage".')
 
         # Aufklappbarer Bereich: Personalnummer, Name und Projekte
         $btnDetails = New-Object System.Windows.Forms.Label
@@ -2129,7 +2114,6 @@ function Start-App([string]$Modus) {
             $e2.Name = $tbName.Text.Trim()
             $f.Text = $(if ($e2.Name) { 'Stundennachweis - ' + $e2.Name } else { 'Stundennachweis' })
             $e2.Projekte = & $leseGrid
-            $e2.AutomatischSchliessen = $cb.Checked
             Save-FensterEinst $e2
             Save-ProjektSchnappschuss (Get-Date).Date
         }
@@ -2141,21 +2125,10 @@ function Start-App([string]$Modus) {
         $timer.Interval = 1000
         $timer.Add_Tick({
             $script:Rest--
-            if ($script:Rest -le 0) { $timer.Stop(); $ok.PerformClick() }
-            else { $ok.Text = 'Eintragen ({0})' -f $script:Rest }
+            if ($script:Rest -le 0) { $timer.Stop(); & $verstecken }
         })
-        $stoppen = {
-            $timer.Stop()
-            $ok.Text = 'Eintragen'
-        }
-        $cb.Add_CheckedChanged({
-            $e2 = Get-FensterEinst; $e2.AutomatischSchliessen = $cb.Checked; Save-FensterEinst $e2
-            if ($cb.Checked) { $script:Rest = $sekunden; $ok.Text = 'Eintragen ({0})' -f $script:Rest; $timer.Start() }
-            else { & $stoppen }
-        })
-        $tb.Add_KeyDown({ & $stoppen })
+        $stoppen = { $timer.Stop() }
         $tb.Add_TextChanged({ & $zeigeGesamt })
-        $tb.Add_MouseDown({ & $stoppen })
         foreach ($feld in $felder) {
             $feld.Add_KeyDown({ & $stoppen })
             $feld.Add_MouseDown({ & $stoppen })
@@ -2172,49 +2145,6 @@ function Start-App([string]$Modus) {
         })
         $grid.Add_UserDeletedRow({ & $merken; & $zeigeGesamt })
 
-        $ok.Add_Click({
-            foreach ($zeile in $grid.Rows) {
-                if ($zeile.IsNewRow) { continue }
-                try { [void](ConvertTo-Anteil ([string]$zeile.Cells[2].Value)) }
-                catch { & $setzeDetails $true; $zeile.Cells[2].Style.BackColor = [System.Drawing.Color]::MistyRose; $grid.CurrentCell = $zeile.Cells[2]; return }
-            }
-            try { $zeit = ConvertTo-Zeitspanne $tb.Text } catch {
-                $tb.BackColor = [System.Drawing.Color]::MistyRose
-                $tb.SelectAll(); $tb.Focus()
-                return
-            }
-            $tb.BackColor = [System.Drawing.SystemColors]::Window
-
-            # Geaendertes Arbeitsende des Vortags
-            if ($script:VorTag -and $tbEnde.Visible -and $tbEnde.Text.Trim() -and $tbEnde.Text.Trim() -ne $script:VorEnde) {
-                try { $endeNeu = ConvertTo-Zeitspanne $tbEnde.Text } catch {
-                    $tbEnde.BackColor = [System.Drawing.Color]::MistyRose
-                    $tbEnde.SelectAll(); $tbEnde.Focus()
-                    return
-                }
-                $vorZeiten = Get-TagesZeiten $script:VorTag (Get-Stempel)
-                if ($vorZeiten -and $vorZeiten.Beginn -and $endeNeu -le $vorZeiten.Beginn) {
-                    $tbEnde.BackColor = [System.Drawing.Color]::MistyRose
-                    $tbEnde.SelectAll(); $tbEnde.Focus()
-                    return
-                }
-                $tbEnde.BackColor = [System.Drawing.SystemColors]::Window
-                Add-Stempel 'Ende' $script:VorTag.Add($endeNeu)
-                $script:VorEnde = Format-Zeit $endeNeu
-                $lblEndeHinweis.Text = '(korrigiert)'
-                Write-Protokoll ('{0}: Arbeitsende auf {1} korrigiert.' -f $script:VorTag.ToString('ddd dd.MM.', $DeKultur), $script:VorEnde)
-            }
-
-            $beginnZeit = $script:Tag.Add($zeit)
-            Add-Stempel 'Beginn' $beginnZeit
-            Write-Protokoll ('Arbeitsbeginn {0} erfasst.' -f $beginnZeit.ToString('HH:mm'))
-            & $merken
-            Start-Hintergrundsync   # traegt auch liegengebliebene Tage nach
-            $script:LetzterVersuch = Get-Date
-            & $zeigeGesamt
-            & $verstecken
-        })
-        $spaeter.Add_Click({ & $verstecken })
 
 
         $f.Icon = $symbol
@@ -2363,9 +2293,7 @@ function Start-App([string]$Modus) {
                 $(if ($script:HandyUebernommen) { "`r`nZuletzt: " + $script:HandyUebernommen } else { '' })
         }
 
-        $f.Controls.AddRange(@($lbl, $lblGesamt, $lblWoche, $tb, $ok, $spaeter, $cb, $lblOffen, $lblEnde, $tbEnde, $lblEndeHinweis, $btnDetails) + $beschriftungen + $felder + @($grid, $statusLeiste))
-        $f.AcceptButton = $ok
-        $f.CancelButton = $spaeter
+        $f.Controls.AddRange(@($lbl, $lblGesamt, $lblWoche, $tb, $lblOffen, $lblEnde, $tbEnde, $lblEndeHinweis, $btnDetails) + $beschriftungen + $felder + @($grid, $statusLeiste))
 
         $sektion = @($beschriftungen[0], $tbPnr, $beschriftungen[1], $tbName, $lblPj, $grid)
         $setzeDetails = {
@@ -2441,9 +2369,7 @@ function Start-App([string]$Modus) {
             $f.Activate()
             $tb.Focus(); $tb.SelectAll()
             & $zeigeGesamt
-            if ($cb.Checked -and (& $brauchtBeginn)) {
-                $script:Rest = $sekunden; $ok.Text = 'Eintragen ({0})' -f $script:Rest; $timer.Start()
-            }
+            if ((Get-FensterEinst).AutomatischSchliessen) { $script:Rest = $sekunden; $timer.Start() }
         }
         $verstecken = {
             & $stoppen
@@ -2782,7 +2708,7 @@ function Start-App([string]$Modus) {
         $oLWarn    = New-EinstLabel 'Warnung bei gesperrter Excel-Datei nach' 12 338
         $oWarn     = New-EinstFeld 300 338 50
         $oLWarn2   = New-EinstLabel 'Minuten' 356 338
-        $oLSek     = New-EinstLabel ('Fenster automatisch schlie' + [char]0x00DF + 'en nach') 12 368
+        $oAutoZu   = New-EinstHaken ('Fenster automatisch schlie' + [char]0x00DF + 'en nach') 12 368
         $oSek      = New-EinstFeld 300 368 50
         $oLSek2    = New-EinstLabel 'Sekunden' 356 368
         $oHotAus   = New-EinstHaken ('Hotspot nach ' + [char]0x00DC + 'bertragung ausschalten') 12 398
@@ -2795,7 +2721,7 @@ function Start-App([string]$Modus) {
         $oVerb.Location = New-Object System.Drawing.Point(190, 457)
         $oVerb.Width = 230
         [void]$oVerb.Items.AddRange(@('Nur WLAN', 'Nur Bluetooth', 'WLAN und Bluetooth'))
-        $optionen = @($eLinie2, $oLPause, $oPause, $oLPause6, $oPause6, $oProjekt, $oHotspot, $oWoche, $oFeier, $oLWarn, $oWarn, $oLWarn2, $oLSek, $oSek, $oLSek2, $oHotAus, $oLHotMin, $oHotMin, $oLHotMin2, $oLVerb, $oVerb)
+        $optionen = @($eLinie2, $oLPause, $oPause, $oLPause6, $oPause6, $oProjekt, $oHotspot, $oWoche, $oFeier, $oLWarn, $oWarn, $oLWarn2, $oAutoZu, $oSek, $oLSek2, $oHotAus, $oLHotMin, $oHotMin, $oLHotMin2, $oLVerb, $oVerb)
 
         $ladeOptionen = {
             $o = Get-Einstellungen
@@ -2803,6 +2729,7 @@ function Start-App([string]$Modus) {
             $oProjekt.Checked = [bool]$o.ProjektstundenEintragen; $oHotspot.Checked = [bool]$o.HotspotBeimStart
             $oWoche.Checked = [bool]$o.WochenendeUeberspringen; $oFeier.Checked = [bool]$o.FeiertageUeberspringen
             $oWarn.Text = [string]$o.ExcelWarnungNachMinuten; $oSek.Text = [string]$o.FensterSekunden
+            $oAutoZu.Checked = [bool](Get-FensterEinst).AutomatischSchliessen
             $oHotAus.Checked = [bool]$o.HotspotAusNachUebertragung; $oHotMin.Text = [string]$o.HotspotAusVerzoegerungMinuten
             $v = if ($o.PSObject.Properties['Verbindung'] -and $o.Verbindung) { [string]$o.Verbindung } else { 'BEIDES' }
             $oVerb.SelectedIndex = @{ 'WLAN' = 0; 'BT' = 1; 'BEIDES' = 2 }[$v]
@@ -2828,6 +2755,7 @@ function Start-App([string]$Modus) {
             $e4.Optionen['FeiertageUeberspringen'] = $oFeier.Checked
             $e4.Optionen['ExcelWarnungNachMinuten'] = [int]$oWarn.Text.Trim()
             $e4.Optionen['FensterSekunden'] = [int]$oSek.Text.Trim()
+            $e4.AutomatischSchliessen = $oAutoZu.Checked
             $e4.Optionen['HotspotAusNachUebertragung'] = $oHotAus.Checked
             $e4.Optionen['HotspotAusVerzoegerungMinuten'] = [int]$oHotMin.Text.Trim()
             $e4.Optionen['Verbindung'] = @('WLAN', 'BT', 'BEIDES')[[math]::Max(0, $oVerb.SelectedIndex)]
