@@ -785,7 +785,8 @@ function Invoke-Sync {
             $reparaturKey = 'auftragsspalten-' + $gruppe.Name
             $reparaturNoetig = ($status[$reparaturKey] -ne 'v2')   # v2: Projektzeilen in 30-Tage-Monaten
             $importKey = 'excel-projekte-' + $gruppe.Name
-            $importNoetig = ($status[$importKey] -ne 'v1')   # einmalig: schon vorhandene Projekte aus der Datei uebernehmen
+            # Einmalig: schon vorhandene Projekte aus dem Blatt des aktuellen Monats uebernehmen (nur im Blatt des laufenden Jahres).
+            $importNoetig = ($gruppe.Name -eq [string]$heute.Year) -and ($status[$importKey] -ne 'v2')   # v2: nur aktueller Monat
             if ($kandidaten.Count -eq 0 -and -not $kopfNeu -and -not $reparaturNoetig -and -not $importNoetig) { continue }
 
             $sitzung = Open-Mappe $pfad
@@ -795,7 +796,7 @@ function Invoke-Sync {
             }
             if ($importNoetig) {
                 [void](Import-ExcelProjekte $sitzung.Mappe)   # schreibt nur in die Benutzerdaten, nicht in die Excel-Datei
-                $status[$importKey] = 'v1'
+                $status[$importKey] = 'v2'
             }
             if ($kopfNeu) {
                 if (Set-Kopfdaten $sitzung.Mappe $fe.Personalnummer $fe.Name) { $geaendert = $true }
@@ -1308,23 +1309,21 @@ function Repair-Auftragsspalten($Mappe) {
 }
 
 function Get-ExcelProjekte($Mappe) {
-    # Liest vorhandene Auftragsnummern + Bezeichnungen aus allen Monatsblaettern (Projektzeilen, Spalte A/B).
+    # Liest vorhandene Auftragsnummern + Bezeichnungen - nur aus dem Blatt des aktuellen Monats (Projektzeilen, Spalte A/B).
     $gefunden = [ordered]@{}   # Schluessel: Nummer in Grossbuchstaben
-    for ($m = 1; $m -le 12; $m++) {
-        try { $blatt = $Mappe.Worksheets.Item($DeKultur.DateTimeFormat.GetMonthName($m)) } catch { continue }
-        for ($r = $Z_PROJEKT_VON; $r -le $Z_PROJEKT_BIS; $r++) {
-            $a = ([string]$blatt.Cells.Item($r, 1).Value2).Trim()
-            $b = ([string]$blatt.Cells.Item($r, 2).Value2).Trim()
-            $nummer = ''; $bez = ''
-            if ($a -ne '') { $nummer = $a; $bez = $b }
-            elseif ($b -match '^[A-Za-z]{2}\d{6,}$') { $nummer = $b; $bez = '' }   # aeltere Schreibweise: Nummer rechts in Spalte B
-            else { continue }
-            $key = $nummer.ToUpper()
-            if (-not $gefunden.Contains($key)) {
-                $gefunden[$key] = [pscustomobject]@{ Nummer = $nummer; Bezeichnung = $bez }
-            } elseif (-not $gefunden[$key].Bezeichnung -and $bez) {
-                $gefunden[$key].Bezeichnung = $bez
-            }
+    try { $blatt = Get-Blatt $Mappe (Get-Date) } catch { return @() }
+    for ($r = $Z_PROJEKT_VON; $r -le $Z_PROJEKT_BIS; $r++) {
+        $a = ([string]$blatt.Cells.Item($r, 1).Value2).Trim()
+        $b = ([string]$blatt.Cells.Item($r, 2).Value2).Trim()
+        $nummer = ''; $bez = ''
+        if ($a -ne '') { $nummer = $a; $bez = $b }
+        elseif ($b -match '^[A-Za-z]{2}\d{6,}$') { $nummer = $b; $bez = '' }   # aeltere Schreibweise: Nummer rechts in Spalte B
+        else { continue }
+        $key = $nummer.ToUpper()
+        if (-not $gefunden.Contains($key)) {
+            $gefunden[$key] = [pscustomobject]@{ Nummer = $nummer; Bezeichnung = $bez }
+        } elseif (-not $gefunden[$key].Bezeichnung -and $bez) {
+            $gefunden[$key].Bezeichnung = $bez
         }
     }
     return @($gefunden.Values)
@@ -1735,7 +1734,7 @@ th { background: #eef4fa; }
 <tr><td>Anteil <b>leer</b></td><td>der Rest (mehrere leere teilen ihn gleichm&auml;&szlig;ig)</td></tr>
 </table>
 <p>Es wird immer die ganze Arbeitszeit gebucht; die Pause wird vorher abgezogen.</p>
-<p>Stehen in der Excel-Datei schon Auftragsnummern mit Bezeichnung, &uuml;bernimmt das Programm sie beim ersten Start von selbst in die Projektliste &ndash; und beim n&auml;chsten Abgleich auch in die App. Du musst sie also nicht noch einmal eintippen.</p>
+<p>Stehen im Blatt des laufenden Monats schon Auftragsnummern mit Bezeichnung, &uuml;bernimmt das Programm sie beim ersten Start von selbst in die Projektliste &ndash; und beim n&auml;chsten Abgleich auch in die App. Du musst sie also nicht noch einmal eintippen.</p>
 
 <h2 id="excel">8. Was in der Excel-Datei landet</h2>
 <table>
