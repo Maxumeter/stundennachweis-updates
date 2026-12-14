@@ -784,12 +784,18 @@ function Invoke-Sync {
             $kopfNeu = ($kopfWert -ne '||v2' -and $status[$kopfKey] -ne $kopfWert)
             $reparaturKey = 'auftragsspalten-' + $gruppe.Name
             $reparaturNoetig = ($status[$reparaturKey] -ne 'v2')   # v2: Projektzeilen in 30-Tage-Monaten
-            if ($kandidaten.Count -eq 0 -and -not $kopfNeu -and -not $reparaturNoetig) { continue }
+            $importKey = 'excel-projekte-' + $gruppe.Name
+            $importNoetig = ($status[$importKey] -ne 'v1')   # einmalig: schon vorhandene Projekte aus der Datei uebernehmen
+            if ($kandidaten.Count -eq 0 -and -not $kopfNeu -and -not $reparaturNoetig -and -not $importNoetig) { continue }
 
             $sitzung = Open-Mappe $pfad
             if ($reparaturNoetig) {
                 if (Repair-Auftragsspalten $sitzung.Mappe) { $geaendert = $true }
                 $status[$reparaturKey] = 'v2'
+            }
+            if ($importNoetig) {
+                [void](Import-ExcelProjekte $sitzung.Mappe)   # schreibt nur in die Benutzerdaten, nicht in die Excel-Datei
+                $status[$importKey] = 'v1'
             }
             if ($kopfNeu) {
                 if (Set-Kopfdaten $sitzung.Mappe $fe.Personalnummer $fe.Name) { $geaendert = $true }
@@ -1032,8 +1038,10 @@ function Invoke-HandyAbholung([string]$Ip, [string]$Code) {
     $json = Invoke-HandyAnfrage $Ip ('/daten?code=' + $Code)
     $antwort = $json | ConvertFrom-Json
     $neu = @(Import-HandyDaten $antwort)
-    # Immer bestaetigen - dann zeigt auch die App "abgeglichen"
-    [void](Invoke-HandyAnfrage $Ip ('/bestaetigen?code=' + $Code + '&tage=' + ($neu -join ',')))
+    # Immer bestaetigen - dann zeigt auch die App "abgeglichen". Die Projektliste des PC wird mitgeschickt,
+    # damit schon in der Excel-Datei vorhandene Auftragsnummern auch in der App ankommen.
+    $pfadBest = '/bestaetigen?code=' + $Code + '&tage=' + ($neu -join ',') + '&projekte=' + [uri]::EscapeDataString((Get-ProjekteJson))
+    [void](Invoke-HandyAnfrage $Ip $pfadBest)
     $fe = Get-FensterEinst; $fe.HandyCode = $Code; $fe.HandyIp = $Ip; Save-FensterEinst $fe
     return $neu
 }
@@ -1143,7 +1151,13 @@ function Invoke-BluetoothHolen {
                 $daten = $antwort | ConvertFrom-Json
                 if ($daten.PSObject.Properties['fehler']) { Write-Protokoll 'Bluetooth: Der Code passt nicht zur App.'; return }
                 $neu = @(Import-HandyDaten $daten)
-                [void](Invoke-BtAnfrage $svc ('BESTAETIGEN ' + $code + ' ' + ($neu -join ',')))
+                $tageTeil = if ($neu.Count -gt 0) { $neu -join ',' } else { '-' }
+                $projTeil = '-'
+                try {
+                    $pj = Get-ProjekteJson
+                    if ($pj -and $pj -ne '[]') { $projTeil = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($pj)) }
+                } catch { }
+                [void](Invoke-BtAnfrage $svc ('BESTAETIGEN ' + $code + ' ' + $tageTeil + ' ' + $projTeil))
                 if ($neu.Count -gt 0) {
                     Write-Protokoll ('Per Bluetooth uebernommen: ' + ($neu -join ', '))
                     Start-Hintergrundsync
@@ -1259,6 +1273,17 @@ function Save-FensterEinst($E) {
     try { ($E | ConvertTo-Json -Depth 5) | Set-Content -LiteralPath $FensterDatei -Encoding UTF8 } catch { }
 }
 
+function Get-ProjekteJson {
+    # Projektliste des PC als kompaktes JSON-Array (Schluessel wie in der App: nummer/bezeichnung/anteil).
+    # Wird beim Bestaetigen ans Handy mitgeschickt, damit Projekte aus der Excel-Datei auch in der App landen.
+    $liste = @(Get-Projekte | Where-Object { ([string]$_.Nummer).Trim() } | ForEach-Object {
+        [ordered]@{ nummer = ([string]$_.Nummer).Trim(); bezeichnung = ([string]$_.Bezeichnung).Trim(); anteil = ([string]$_.Anteil).Trim() } })
+    if ($liste.Count -eq 0) { return '[]' }
+    $json = ($liste | ConvertTo-Json -Depth 3 -Compress)
+    if ($json -notmatch '^\s*\[') { $json = "[$json]" }   # PowerShell 5.1 klammert ein einzelnes Objekt nicht als Array
+    return $json
+}
+
 function Repair-Auftragsspalten($Mappe) {
     # Einmalige Korrektur: In aelteren Monaten steht die Auftragsnummer rechts (Spalte B)
     # und links (Spalte A) ist leer. Nummer nach links, Bezeichnung (falls bekannt) nach rechts.
@@ -1278,6 +1303,60 @@ function Repair-Auftragsspalten($Mappe) {
             Write-Protokoll ("Blatt {0}, Zeile {1}: Auftragsnummer {2} in die linke Spalte verschoben." -f $blatt.Name, $r, $b)
             $geaendert = $true
         }
+    }
+    return $geaendert
+}
+
+function Get-ExcelProjekte($Mappe) {
+    # Liest vorhandene Auftragsnummern + Bezeichnungen aus allen Monatsblaettern (Projektzeilen, Spalte A/B).
+    $gefunden = [ordered]@{}   # Schluessel: Nummer in Grossbuchstaben
+    for ($m = 1; $m -le 12; $m++) {
+        try { $blatt = $Mappe.Worksheets.Item($DeKultur.DateTimeFormat.GetMonthName($m)) } catch { continue }
+        for ($r = $Z_PROJEKT_VON; $r -le $Z_PROJEKT_BIS; $r++) {
+            $a = ([string]$blatt.Cells.Item($r, 1).Value2).Trim()
+            $b = ([string]$blatt.Cells.Item($r, 2).Value2).Trim()
+            $nummer = ''; $bez = ''
+            if ($a -ne '') { $nummer = $a; $bez = $b }
+            elseif ($b -match '^[A-Za-z]{2}\d{6,}$') { $nummer = $b; $bez = '' }   # aeltere Schreibweise: Nummer rechts in Spalte B
+            else { continue }
+            $key = $nummer.ToUpper()
+            if (-not $gefunden.Contains($key)) {
+                $gefunden[$key] = [pscustomobject]@{ Nummer = $nummer; Bezeichnung = $bez }
+            } elseif (-not $gefunden[$key].Bezeichnung -and $bez) {
+                $gefunden[$key].Bezeichnung = $bez
+            }
+        }
+    }
+    return @($gefunden.Values)
+}
+
+function Import-ExcelProjekte($Mappe) {
+    # Uebernimmt Projekte, die schon in der Excel-Datei stehen, ins Programm (und damit auch in die App).
+    # Fuegt nur neue Auftragsnummern hinzu; vorhandene bleiben unveraendert (Anteile gehen nicht verloren).
+    $excel = @(Get-ExcelProjekte $Mappe)
+    if ($excel.Count -eq 0) { return $false }
+    $fe = Get-FensterEinst
+    $liste = @($fe.Projekte | ForEach-Object { [ordered]@{ Nummer = $_.Nummer; Bezeichnung = $_.Bezeichnung; Anteil = $_.Anteil } })
+    $vorhanden = @{}
+    foreach ($p in $liste) { $vorhanden[([string]$p.Nummer).ToUpper()] = $p }
+    $neu = @()
+    $geaendert = $false
+    foreach ($e in $excel) {
+        $key = $e.Nummer.ToUpper()
+        if ($vorhanden.ContainsKey($key)) {
+            if (-not $vorhanden[$key].Bezeichnung -and $e.Bezeichnung) { $vorhanden[$key].Bezeichnung = $e.Bezeichnung; $geaendert = $true }
+            continue
+        }
+        $p = [ordered]@{ Nummer = $e.Nummer; Bezeichnung = $e.Bezeichnung; Anteil = '' }   # Anteil leer = Rest
+        $liste += $p
+        $vorhanden[$key] = $p
+        $neu += $(if ($e.Bezeichnung) { "$($e.Nummer) ($($e.Bezeichnung))" } else { $e.Nummer })
+        $geaendert = $true
+    }
+    if ($geaendert) {
+        $fe.Projekte = $liste
+        Save-FensterEinst $fe
+        if ($neu.Count -gt 0) { Write-Protokoll ('Projekte aus der Excel-Datei uebernommen: ' + ($neu -join ', ')) }
     }
     return $geaendert
 }
@@ -1656,6 +1735,7 @@ th { background: #eef4fa; }
 <tr><td>Anteil <b>leer</b></td><td>der Rest (mehrere leere teilen ihn gleichm&auml;&szlig;ig)</td></tr>
 </table>
 <p>Es wird immer die ganze Arbeitszeit gebucht; die Pause wird vorher abgezogen.</p>
+<p>Stehen in der Excel-Datei schon Auftragsnummern mit Bezeichnung, &uuml;bernimmt das Programm sie beim ersten Start von selbst in die Projektliste &ndash; und beim n&auml;chsten Abgleich auch in die App. Du musst sie also nicht noch einmal eintippen.</p>
 
 <h2 id="excel">8. Was in der Excel-Datei landet</h2>
 <table>
