@@ -1,16 +1,18 @@
 #Requires -Version 5.1
 <#
 .SYNOPSIS
-    Traegt Arbeitsbeginn, Arbeitsende, Pause und Projektstunden automatisch
-    in den Excel-Stundennachweis ein.
+    Schnittstelle zwischen der Handy-App und dem Excel-Stundennachweis:
+    holt Kommen/Gehen, Projekte, Name und Personalnummer von der App und
+    traegt Arbeitsbeginn, Arbeitsende, Pause und Projektstunden ein.
 
 .DESCRIPTION
+    Bedient wird alles in der App. Das Fenster oben rechts zeigt nur an
+    (Heute, Diese Woche, Projekte heute, Person, Status).
     Die Windows-Aufgabenplanung ruft dieses Skript auf:
       - beim Anmelden und Entsperren   -> -Aktion Kommen
-        Ist fuer heute noch kein Arbeitsbeginn erfasst, erscheint oben rechts
-        ein kleines Fenster, in das man den Arbeitsbeginn eintippt.
+        Startet das Programm; ist heute noch kein KOMMEN erfasst, erscheint das Fenster.
       - beim Herunterfahren            -> -Aktion Herunterfahren
-        Die Uhrzeit wird als Arbeitsende eingetragen.
+        Notloesung: fehlt in der App das GEHEN, gilt diese Uhrzeit als Arbeitsende.
     Sperren (Windows-Taste + L) loest nichts aus.
     Alle Angaben landen zuerst in einer lokalen Datei und werden dann in die
     Excel-Datei uebertragen (klappt das nicht, beim naechsten Mal).
@@ -20,7 +22,7 @@
 
 .EXAMPLE
     .\Stundennachweis.ps1 -Aktion Beginn
-    Oeffnet das Fenster fuer den Arbeitsbeginn (z. B. zum Korrigieren).
+    Startet das Programm und zeigt das Fenster.
 
 .NOTES
     Gestartet wird ueber Stundennachweis.exe im selben Ordner. Beim ersten Start richtet sich
@@ -602,6 +604,23 @@ function Update-WochenCache($Mappe, [int]$Jahr) {
     $o = [ordered]@{}
     foreach ($k in ($cache.Keys | Sort-Object)) { if ($k -ge $grenze) { $o[$k] = $cache[$k] } }
     try { ($o | ConvertTo-Json) | Set-Content -LiteralPath $WocheDatei -Encoding UTF8 } catch { }
+}
+
+function Get-WochenCache {
+    # Gemerkte Gesamtstunden je Tag (wie in der Excel-Datei): @{ 'yyyy-MM-dd' = 8.25 }
+    $h = @{}
+    try {
+        if (Test-Path -LiteralPath $WocheDatei) {
+            $o = Get-Content -LiteralPath $WocheDatei -Raw -Encoding UTF8 | ConvertFrom-Json
+            foreach ($pp in $o.PSObject.Properties) { $h[$pp.Name] = [double]$pp.Value }
+        }
+    } catch { }
+    return $h
+}
+
+function Format-Stunden([double]$Stunden) {
+    # 9,81 -> "9:48 h  (9,81)"
+    return '{0} h  ({1})' -f (Format-Zeit ([TimeSpan]::FromHours($Stunden))), $Stunden.ToString('0.00', $DeKultur)
 }
 
 function Get-WochenstundenBisGestern {
@@ -1653,7 +1672,7 @@ function Invoke-Einrichtung {
         $entsperren.UserId = $benutzer
         $entsperren.Enabled = $true
         Register-ScheduledTask -TaskName $AufgabeKommen -Force `
-            -Description 'Startet den Stundennachweis und fragt beim ersten Anmelden/Entsperren des Tages den Arbeitsbeginn ab.' `
+            -Description 'Startet den Stundennachweis (Schnittstelle zwischen Handy-App und Excel-Datei) beim Anmelden/Entsperren.' `
             -Trigger @((New-ScheduledTaskTrigger -AtLogOn -User $benutzer), $entsperren) `
             -Action (New-ScheduledTaskAction -Execute $exe -Argument 'Kommen' -WorkingDirectory $PSScriptRoot) `
             -Principal $principal `
@@ -1739,7 +1758,7 @@ th { background: #eef4fa; }
 <li>Die drei Dateien <b>Stundennachweis.exe</b>, <b>Stundennachweis.ps1</b> und <b>version.json</b> in einen festen Ordner legen, z.&nbsp;B. <i>Dokumente\Stundennachweis</i>.</li>
 <li><b>Stundennachweis.exe</b> doppelklicken. Das Programm richtet sich selbst ein: Start beim Anmelden/Entsperren, Arbeitsende beim Herunterfahren, Eintrag im Startmen&uuml;.</li>
 <li>Im Fenster <b>Einstellungen</b> mit &bdquo;Durchsuchen &hellip;&ldquo; den Excel-Stundennachweis ausw&auml;hlen, &bdquo;Pr&uuml;fen&ldquo; und &bdquo;Speichern&ldquo;.</li>
-<li>Im Hauptfenster den Bereich <b>&#9654; Personalnummer, Name und Projekte</b> aufklappen und eintragen &ndash; oder das sp&auml;ter von der App &uuml;bernehmen lassen.</li>
+<li>Name, Personalnummer und Projekte tr&auml;gst du nur in der <b>App</b> ein &ndash; der PC &uuml;bernimmt sie beim Abgleich. Am PC gibt es dazu keine Eingabefelder mehr.</li>
 </ol>
 <p>Das Programm l&auml;uft danach unsichtbar im Hintergrund. Das <b>Uhr-Symbol</b> unten rechts neben der Uhrzeit (evtl. hinter dem Pfeil <b>^</b>) &ouml;ffnet das Fenster; ein Rechtsklick darauf zeigt das Men&uuml;.</p>
 
@@ -1753,10 +1772,10 @@ th { background: #eef4fa; }
 
 <h2 id="buero">4. Ein Tag im B&uuml;ro</h2>
 <ol>
-<li><b>Kommen/Gehen</b> werden &uuml;ber die App erfasst und automatisch an den PC &uuml;bertragen. Das PC-Fenster zeigt nur noch die Zeiten und Stunden an.</li>
-<li>Darunter steht das <b>Arbeitsende des Vortags</b> &ndash; kurz pr&uuml;fen und bei Bedarf korrigieren.</li>
-<li>W&auml;hrend des Tages zeigt das Fenster die Stunden von heute, der Woche und je Projekt.</li>
-<li><b>Feierabend: PC herunterfahren.</b> Die Uhrzeit wird als Arbeitsende eingetragen, dazu Pause und Projektstunden. Nur sperren (Windows-Taste + L) z&auml;hlt nicht als Feierabend.</li>
+<li><b>Kommen/Gehen</b> werden &uuml;ber die App erfasst und automatisch an den PC &uuml;bertragen. Der PC tr&auml;gt alles in die Excel-Datei ein.</li>
+<li>Das PC-Fenster ist eine reine <b>Anzeige</b> mit vier Bereichen: <b>Heute</b> (Kommen, Gehen, Arbeitszeit), <b>Diese Woche</b> (jeder Tag mit Stunden und Summe), <b>Projekte heute</b> (Stunden je Projekt) und <b>Person</b> (Name, Personalnummer). Unten zeigt die Statusleiste Hotspot, Excel-Datei und Handy.</li>
+<li>Korrigieren geht nur in der App (unter &bdquo;Erfasste Tage&ldquo;).</li>
+<li>Fehlt in der App das GEHEN, gilt als Notl&ouml;sung das <b>Herunterfahren des PCs</b> als Arbeitsende. Nur sperren (Windows-Taste + L) z&auml;hlt nicht.</li>
 </ol>
 
 <h2 id="unterwegs">5. Ein Tag unterwegs (mit der App)</h2>
@@ -2007,13 +2026,14 @@ function Start-App([string]$Modus) {
         $tray.Text = 'Stundennachweis'
 
         $script:Tag = (Get-Date).Date
-        $script:Laden = $false
         $script:ExcelGewarnt = $null
         $script:AppStart = Get-Date
         $script:UpdateAnzeigeBis = $null
         $script:Beenden = $false
         $script:HinweisGezeigt = $false
 
+        # ================= Hauptfenster: nur Anzeige
+        # Bedient wird alles in der Handy-App. Das Fenster zeigt nur, was ankommt und in die Excel-Datei geht.
         $f = New-Object System.Windows.Forms.Form
         $feTitel = Get-FensterEinst
         $f.Text = $(if ($feTitel.Name) { 'Stundennachweis - ' + $feTitel.Name } else { 'Stundennachweis' })
@@ -2023,70 +2043,201 @@ function Start-App([string]$Modus) {
         $f.ShowInTaskbar = $true
         $f.StartPosition = 'Manual'
         $f.Font = New-Object System.Drawing.Font('Segoe UI', 10)
-        $script:Fenstergroesse = New-Object System.Drawing.Size(460, 458)
-        $f.ClientSize = $script:Fenstergroesse
-
-        $lbl = New-Object System.Windows.Forms.Label
-        $lbl.Location = New-Object System.Drawing.Point(12, 12)
-        $lbl.AutoSize = $true
-
-        $tb = New-Object System.Windows.Forms.TextBox
-        $tb.Location = New-Object System.Drawing.Point(12, 46)
-        $tb.Width = 70
-        $tb.TextAlign = 'Center'
-        $tb.ReadOnly = $true
-
-        # Gesamtstunden des Tages bis jetzt (Beginn bis aktuelle Uhrzeit, Pause abgezogen)
-        $lblGesamt = New-Object System.Windows.Forms.Label
-        $lblGesamt.Location = New-Object System.Drawing.Point(240, 12)
-        $lblGesamt.Size = New-Object System.Drawing.Size(208, 22)
-        $lblGesamt.TextAlign = 'TopRight'
-        $lblGesamt.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
+        $f.BackColor = [System.Drawing.SystemColors]::Window
         $tip = New-Object System.Windows.Forms.ToolTip
-        $tip.SetToolTip($lblGesamt, 'Arbeitszeit heute von Beginn bis jetzt, Pause bereits abgezogen')
-        $lblWoche = New-Object System.Windows.Forms.Label
-        $lblWoche.Location = New-Object System.Drawing.Point(240, 84)
-        $lblWoche.Size = New-Object System.Drawing.Size(208, 22)
-        $lblWoche.TextAlign = 'TopRight'
-        $lblWoche.Font = $lblGesamt.Font
-        $tip.SetToolTip($lblWoche, 'Gesamtstunden dieser Woche (Mo bis heute) laut Stundennachweis plus die Stunden von heute bis jetzt')
 
-        $zeigeGesamt = {
-            try { $bz = ConvertTo-Zeitspanne $tb.Text } catch { $bz = $null }
-            $std = 0.0
-            if ($null -ne $bz) {
-                $anw = (Get-Minutengenau (Get-Date)) - $bz
-                if ($anw.TotalMinutes -gt 0) {
-                    $arbeit = $anw - (Get-PauseFuer $anw)
-                    if ($arbeit.TotalMinutes -gt 0) { $std = $arbeit.TotalHours }
-                }
-                $lblGesamt.Text = 'Heute: {0} h ({1})' -f (Format-Zeit ([TimeSpan]::FromHours($std))), $std.ToString('0.00', $DeKultur)
-            } else {
-                $lblGesamt.Text = 'Heute: -'
-            }
-            $woche = (Get-WochenstundenBisGestern) + [math]::Round($std, 2)
-            $lblWoche.Text = 'Woche: {0} h ({1})' -f (Format-Zeit ([TimeSpan]::FromHours($woche))), $woche.ToString('0.00', $DeKultur)
-            $hinweis = 'Stundennachweis - Heute {0} h, Woche {1} h' -f (Format-Zeit ([TimeSpan]::FromHours($std))), (Format-Zeit ([TimeSpan]::FromHours($woche)))
-            if ($hinweis.Length -gt 63) { $hinweis = $hinweis.Substring(0, 63) }   # Windows erlaubt hoechstens 63 Zeichen
-            $tray.Text = $hinweis
+        # Einheitliches Raster fuer alle Abschnitte
+        $RAND = 16; $WERT_X = 140; $BREITE = 428
+        $HOEHE_OHNE_HINWEIS = 566; $HOEHE_MIT_HINWEIS = 606
+        $script:Fenstergroesse = New-Object System.Drawing.Size(460, $HOEHE_OHNE_HINWEIS)
+        $f.ClientSize = $script:Fenstergroesse
+        $farbeTitel  = [System.Drawing.Color]::FromArgb(0, 84, 147)
+        $farbeLinie  = [System.Drawing.Color]::FromArgb(200, 214, 229)
+        $farbeText   = [System.Drawing.SystemColors]::ControlText
+        $farbeGrau   = [System.Drawing.SystemColors]::GrayText
+        $farbeOrange = [System.Drawing.Color]::DarkOrange
+        $schriftTitel = New-Object System.Drawing.Font('Segoe UI', 9, [System.Drawing.FontStyle]::Bold)
+        $schriftFett  = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
+        $elemente = New-Object System.Collections.Generic.List[System.Windows.Forms.Control]
 
-            # Stunden pro Projekt in der Tabelle (Spalte "Stunden")
-            if (-not $grid) { return }
-            $verteilung = @(Get-Verteilung ([math]::Round($std, 2)) (& $leseGrid) -Still)
-            $i = 0
-            foreach ($zeile in $grid.Rows) {
-                if ($zeile.IsNewRow) { continue }
-                if (-not ([string]$zeile.Cells[0].Value).Trim()) { $zeile.Cells[3].Value = ''; continue }
-                if ($i -lt $verteilung.Count) { $zeile.Cells[3].Value = $verteilung[$i].Stunden.ToString('0.00', $DeKultur) }
-                $i++
-            }
+        function New-Abschnitt([string]$Text, [int]$Y) {
+            # Ueberschrift in Blau mit duenner Linie darunter
+            $t = New-Object System.Windows.Forms.Label
+            $t.Text = $Text
+            $t.Font = $schriftTitel
+            $t.ForeColor = $farbeTitel
+            $t.Location = New-Object System.Drawing.Point($RAND, $Y)
+            $t.Size = New-Object System.Drawing.Size($BREITE, 18)
+            $linie = New-Object System.Windows.Forms.Panel
+            $linie.BackColor = $farbeLinie
+            $linie.Location = New-Object System.Drawing.Point($RAND, ($Y + 19))
+            $linie.Size = New-Object System.Drawing.Size($BREITE, 1)
+            [void]$elemente.Add($t); [void]$elemente.Add($linie)
+            return $t
         }
+        function New-Zeile([string]$Text, [int]$Y) {
+            # Beschriftung links (grau), Wert rechts daneben - gibt das Wert-Feld zurueck
+            $l = New-Object System.Windows.Forms.Label
+            $l.Text = $Text
+            $l.ForeColor = $farbeGrau
+            $l.Location = New-Object System.Drawing.Point($RAND, $Y)
+            $l.Size = New-Object System.Drawing.Size(($WERT_X - $RAND), 20)
+            $w = New-Object System.Windows.Forms.Label
+            $w.Location = New-Object System.Drawing.Point($WERT_X, $Y)
+            $w.Size = New-Object System.Drawing.Size(($BREITE - $WERT_X + $RAND), 20)
+            $w.AutoEllipsis = $true
+            [void]$elemente.Add($l); [void]$elemente.Add($w)
+            return $w
+        }
+        function New-Liste([int]$Y, [int]$Hoehe, $Spalten) {
+            # Tabelle nur zum Ansehen (keine Eingabe)
+            $lv = New-Object System.Windows.Forms.ListView
+            $lv.View = 'Details'
+            $lv.FullRowSelect = $true
+            $lv.MultiSelect = $false
+            $lv.HideSelection = $true
+            $lv.HeaderStyle = 'Nonclickable'
+            $lv.BorderStyle = 'FixedSingle'
+            $lv.TabStop = $false
+            $lv.Location = New-Object System.Drawing.Point($RAND, $Y)
+            $lv.Size = New-Object System.Drawing.Size($BREITE, $Hoehe)
+            foreach ($s in $Spalten) {
+                $c = $lv.Columns.Add([string]$s[0], [int]$s[1])
+                if ($s.Count -gt 2) { $c.TextAlign = [System.Windows.Forms.HorizontalAlignment]($s[2]) }
+            }
+            $lv.Add_SelectedIndexChanged({ if ($this.SelectedItems.Count -gt 0) { $this.SelectedItems[0].Selected = $false } })
+            [void]$elemente.Add($lv)
+            return $lv
+        }
+        $strich = [string][char]0x2013
+
+        # ---- 1. Heute
+        $tHeute = New-Abschnitt 'HEUTE' 14
+        $vKommen = New-Zeile 'Kommen' 40
+        $vGehen  = New-Zeile 'Gehen' 62
+        $vArbeit = New-Zeile 'Arbeitszeit' 84
+        $vArbeit.Font = $schriftFett
+        $tip.SetToolTip($vArbeit, 'Arbeitszeit heute bis jetzt (bzw. bis Gehen), Pause bereits abgezogen')
+
+        # ---- 2. Diese Woche
+        [void](New-Abschnitt 'DIESE WOCHE' 118)
+        $lvWoche = New-Liste 144 132 @(@('Tag', 126), @('Kommen', 90, 'Right'), @('Gehen', 90, 'Right'), @('Stunden', 100, 'Right'))
+        $vSumme = New-Zeile 'Summe Woche' 282
+        $vSumme.Font = $schriftFett
+        $tip.SetToolTip($vSumme, 'Vergangene Tage wie in der Excel-Datei (Gesamtstunden), heute bis jetzt mit Pause')
+
+        # ---- 3. Projekte heute
+        [void](New-Abschnitt 'PROJEKTE HEUTE' 316)
+        $lvProjekte = New-Liste 342 110 @(@('Auftragsnr.', 120), @('Bezeichnung', 196), @('Stunden', 90, 'Right'))
+
+        # ---- 4. Person
+        [void](New-Abschnitt 'PERSON  (wird in der App eingetragen)' 466)
+        $vName = New-Zeile 'Name' 492
+        $vPnr  = New-Zeile 'Personalnr.' 514
+
+        # Alles neu anzeigen (Zeiten, Woche, Projekte, Person) - wird alle 15 s und nach jeder Uebernahme aufgerufen
+        $aktualisiere = {
+            $heute = (Get-Date).Date
+            $script:Tag = $heute
+            $stempel = Get-Stempel
+            $feA = Get-FensterEinst
+            $f.Text = $(if ($feA.Name) { 'Stundennachweis - ' + $feA.Name } else { 'Stundennachweis' })
+
+            # --- Heute
+            $tHeute.Text = 'HEUTE  ' + $strich + '  ' + $heute.ToString('dddd, dd.MM.yyyy', $DeKultur)
+            $z = Get-TagesZeiten $heute $stempel
+            $quelle = $(if ($z -and $z.Handy) { '   (Handy)' } else { '' })
+            $std = 0.0
+            if ($z -and $null -ne $z.Beginn) {
+                $vKommen.Text = (Format-Zeit $z.Beginn) + $quelle
+                $vKommen.ForeColor = $farbeText
+                $bis = $(if ($null -ne $z.Ende) { $z.Ende } else { Get-Minutengenau (Get-Date) })
+                $anw = $bis - $z.Beginn
+                if ($anw.TotalMinutes -gt 0) {
+                    $arb = $anw - (Get-PauseFuer $anw)
+                    if ($arb.TotalMinutes -gt 0) { $std = $arb.TotalHours }
+                }
+            } else {
+                $vKommen.Text = 'noch nicht erfasst ' + $strich + ' in der App KOMMEN tippen'
+                $vKommen.ForeColor = $farbeOrange
+            }
+            if ($z -and $null -ne $z.Ende) {
+                $vGehen.Text = (Format-Zeit $z.Ende) + $quelle; $vGehen.ForeColor = $farbeText
+            } elseif ($z -and $null -ne $z.Beginn) {
+                $vGehen.Text = 'noch bei der Arbeit'; $vGehen.ForeColor = $farbeGrau
+            } else {
+                $vGehen.Text = $strich; $vGehen.ForeColor = $farbeGrau
+            }
+            $vArbeit.Text = Format-Stunden $std
+
+            # --- Diese Woche (Montag bis heute)
+            $cache = Get-WochenCache
+            $summe = 0.0
+            $lvWoche.BeginUpdate()
+            $lvWoche.Items.Clear()
+            for ($t = (Get-Wochenanfang $heute); $t -le $heute; $t = $t.AddDays(1)) {
+                $key = $t.ToString('yyyy-MM-dd')
+                $zt = $(if ($t -eq $heute) { $z } else { Get-TagesZeiten $t $stempel })
+                $h = 0.0
+                if ($t -eq $heute) { $h = $std }
+                elseif ($cache.ContainsKey($key) -and $cache[$key] -gt 0) { $h = $cache[$key] }   # so steht es in der Excel-Datei
+                elseif ($zt -and $null -ne $zt.Beginn -and $null -ne $zt.Ende) {
+                    $anwT = $zt.Ende - $zt.Beginn
+                    $h = [math]::Max(0.0, ($anwT - (Get-PauseFuer $anwT)).TotalHours)
+                }
+                $wochenende = ($t.DayOfWeek -eq 'Saturday' -or $t.DayOfWeek -eq 'Sunday')
+                if ($wochenende -and -not $zt -and $h -le 0) { continue }   # leeres Wochenende nicht anzeigen
+                $it = New-Object System.Windows.Forms.ListViewItem($t.ToString('ddd dd.MM.', $DeKultur))
+                [void]$it.SubItems.Add($(if ($zt -and $null -ne $zt.Beginn) { Format-Zeit $zt.Beginn } else { $strich }))
+                [void]$it.SubItems.Add($(if ($zt -and $null -ne $zt.Ende) { Format-Zeit $zt.Ende } elseif ($t -eq $heute -and $zt -and $null -ne $zt.Beginn) { 'l' + [char]0x00E4 + 'uft' } else { $strich }))
+                [void]$it.SubItems.Add($(if ($h -gt 0) { (Format-Zeit ([TimeSpan]::FromHours($h))) + ' h' } else { $strich }))
+                if ($t -eq $heute) { $it.Font = $schriftFett }
+                [void]$lvWoche.Items.Add($it)
+                $summe += $h
+            }
+            $lvWoche.EndUpdate()
+            $vSumme.Text = Format-Stunden $summe
+
+            # --- Projekte heute (Verteilung aus der App, sonst die Projektliste)
+            $lvProjekte.BeginUpdate()
+            $lvProjekte.Items.Clear()
+            $alleProjekte = @(Get-Projekte)
+            $hT = (Get-HandyTage)[$heute.ToString('yyyy-MM-dd')]
+            $pl = $(if ($hT -and @($hT.Projekte).Count -gt 0) { @($hT.Projekte) } else { $alleProjekte })
+            $verteilung = @()
+            if ($pl.Count -gt 0) { try { $verteilung = @(Get-Verteilung ([math]::Round($std, 2)) $pl -Still) } catch { } }
+            if ($verteilung.Count -gt 0) {
+                foreach ($v in $verteilung) {
+                    $bez = [string]$v.Bezeichnung
+                    if (-not $bez) { $bez = [string](@($alleProjekte | Where-Object { $_.Nummer -ieq $v.Nummer } | Select-Object -First 1).Bezeichnung) }
+                    $it = New-Object System.Windows.Forms.ListViewItem([string]$v.Nummer)
+                    [void]$it.SubItems.Add($bez)
+                    [void]$it.SubItems.Add(([double]$v.Stunden).ToString('0.00', $DeKultur) + ' h')
+                    [void]$lvProjekte.Items.Add($it)
+                }
+            } else {
+                $it = New-Object System.Windows.Forms.ListViewItem('Keine Projekte ' + $strich + ' bitte in der App anlegen.')
+                $it.ForeColor = $farbeGrau
+                [void]$lvProjekte.Items.Add($it)
+            }
+            $lvProjekte.EndUpdate()
+
+            # --- Person
+            foreach ($paar in @(@($vName, $feA.Name), @($vPnr, $feA.Personalnummer))) {
+                if ($paar[1]) { $paar[0].Text = [string]$paar[1]; $paar[0].ForeColor = $farbeText }
+                else { $paar[0].Text = $strich + ' in der App unter Einstellungen eintragen'; $paar[0].ForeColor = $farbeOrange }
+            }
+
+            # --- Hinweis am Uhr-Symbol (Windows erlaubt hoechstens 63 Zeichen)
+            $hinweis = 'Stundennachweis - Heute {0} h, Woche {1} h' -f (Format-Zeit ([TimeSpan]::FromHours($std))), (Format-Zeit ([TimeSpan]::FromHours($summe)))
+            if ($hinweis.Length -gt 63) { $hinweis = $hinweis.Substring(0, 63) }
+            $tray.Text = $hinweis
+        }
+
         $uhr = New-Object System.Windows.Forms.Timer
         $uhr.Interval = 15000
         $uhr.Add_Tick({
-            # Neuer Tag (PC lief ueber Nacht)? Dann Fenster auf heute umstellen.
-            if ((Get-Date).Date -ne $script:Tag -and -not $f.Visible) { & $ladeTag }
-            & $zeigeGesamt
+            & $aktualisiere
             & $pruefeOffen
             & $zeigeStatus
             # Ergebnis einer Update-Suche im Einstellungsfenster anzeigen
@@ -2143,120 +2294,7 @@ function Start-App([string]$Modus) {
         $sekunden = 30
         if ($Einst.FensterSekunden) { $sekunden = [int]$Einst.FensterSekunden }
 
-        $fe = Get-FensterEinst
-
-        # Eingabefelder, die sich das Fenster merkt
-        $felder = @()
-        $beschriftungen = @()
-        function New-Feld([string]$Text, [int]$Y, [string]$Wert) {
-            $l = New-Object System.Windows.Forms.Label
-            $l.Text = $Text
-            $l.Location = New-Object System.Drawing.Point(12, ($Y + 3))
-            $l.AutoSize = $true
-            $t = New-Object System.Windows.Forms.TextBox
-            $t.Text = $Wert
-            $t.Location = New-Object System.Drawing.Point(104, $Y)
-            $t.Width = 344
-            $script:FeldLabel = $l
-            return $t
-        }
-        # Arbeitsende des letzten Arbeitstags - zum Pruefen und ggf. Korrigieren
-        $lblEnde = New-Object System.Windows.Forms.Label
-        $lblEnde.Location = New-Object System.Drawing.Point(12, 121)
-        $lblEnde.AutoSize = $true
-        $tbEnde = New-Object System.Windows.Forms.TextBox
-        $tbEnde.Location = New-Object System.Drawing.Point(230, 118)
-        $tbEnde.Width = 70
-        $tbEnde.TextAlign = 'Center'
-        $lblEndeHinweis = New-Object System.Windows.Forms.Label
-        $lblEndeHinweis.Location = New-Object System.Drawing.Point(308, 121)
-        $lblEndeHinweis.Size = New-Object System.Drawing.Size(140, 20)
-        $lblEndeHinweis.ForeColor = [System.Drawing.SystemColors]::GrayText
-        $lblEndeHinweis.Font = New-Object System.Drawing.Font('Segoe UI', 9)
-        $tbEnde.ReadOnly = $true
-        $tip.SetToolTip($tbEnde, 'Arbeitsende des letzten Arbeitstags (zur Anzeige). Korrigieren in der App unter "Erfasste Tage".')
-
-        # Aufklappbarer Bereich: Personalnummer, Name und Projekte
-        $btnDetails = New-Object System.Windows.Forms.Label
-        $btnDetails.Location = New-Object System.Drawing.Point(12, 154)
-        $btnDetails.AutoSize = $true
-        $btnDetails.Cursor = [System.Windows.Forms.Cursors]::Hand
-        $btnDetails.ForeColor = [System.Drawing.SystemColors]::HotTrack
-        $tip.SetToolTip($btnDetails, 'Klicken zum Auf- oder Zuklappen')
-
-        $tbPnr  = New-Feld 'Personalnr.:' 180 $fe.Personalnummer; $beschriftungen += $script:FeldLabel
-        $tbName = New-Feld 'Name:'        212 $fe.Name;           $beschriftungen += $script:FeldLabel
-        $felder = @($tbPnr, $tbName)
-
-        # Projekte: Tabelle mit Auftragsnr., Bezeichnung und Anteil
-        $lblPj = New-Object System.Windows.Forms.Label
-        $lblPj.Text = 'Projekte  (Anteil: 2:30 / 2,5 / 40%  -  leer = Rest)'
-        $lblPj.Location = New-Object System.Drawing.Point(12, 248)
-        $lblPj.AutoSize = $true
-        $beschriftungen += $lblPj
-
-        $grid = New-Object System.Windows.Forms.DataGridView
-        $grid.Location = New-Object System.Drawing.Point(12, 272)
-        $grid.Size = New-Object System.Drawing.Size(436, 130)
-        $grid.AllowUserToAddRows = $true
-        $grid.AllowUserToDeleteRows = $true
-        $grid.AllowUserToResizeRows = $false
-        $grid.RowHeadersWidth = 28
-        $grid.AutoSizeColumnsMode = 'None'
-        $grid.AllowUserToResizeColumns = $false
-        $grid.ColumnHeadersHeightSizeMode = 'AutoSize'
-        $grid.BackgroundColor = [System.Drawing.SystemColors]::Window
-        [void]$grid.Columns.Add('Nummer', 'Auftragsnr.')
-        [void]$grid.Columns.Add('Bezeichnung', 'Bezeichnung')
-        [void]$grid.Columns.Add('Anteil', 'Anteil')
-        [void]$grid.Columns.Add('Stunden', 'Stunden')
-        # Feste Spaltenbreiten (Pixel). Zusammen mit Zeilenkopf (28) und Bildlaufleiste passt alles ohne waagerechtes Scrollen.
-        $grid.Columns[0].Width = 100   # Auftragsnr.  z. B. AB002500473
-        $grid.Columns[1].Width = 170   # Bezeichnung
-        $grid.Columns[2].Width = 55    # Anteil       z. B. 2:30 / 40%
-        $grid.Columns[3].Width = 62    # Stunden      z. B. 12,50
-        foreach ($spalte in $grid.Columns) { $spalte.SortMode = 'NotSortable' }
-        $grid.Columns[3].ReadOnly = $true
-        $grid.Columns[3].DefaultCellStyle.BackColor = [System.Drawing.SystemColors]::Control
-        $grid.Columns[3].DefaultCellStyle.Alignment = 'MiddleRight'
-        foreach ($pj in (Get-Projekte)) { [void]$grid.Rows.Add($pj.Nummer, $pj.Bezeichnung, $pj.Anteil) }
-        # Projekttabelle neu fuellen (z. B. nach Uebernahme vom Handy) - nicht, waehrend gerade getippt wird
-        $ladeProjekte = {
-            if ($grid.IsCurrentCellInEditMode) { return }
-            $neuSig = Get-ProjektSignatur @(Get-Projekte)
-            $altSig = Get-ProjektSignatur @((& $leseGrid) | ForEach-Object { [pscustomobject]$_ })
-            if ($neuSig -eq $altSig) { return }
-            $grid.Rows.Clear()
-            foreach ($pj in (Get-Projekte)) { [void]$grid.Rows.Add($pj.Nummer, $pj.Bezeichnung, $pj.Anteil) }
-        }
-
-        $leseGrid = {
-            $liste = @()
-            foreach ($zeile in $grid.Rows) {
-                if ($zeile.IsNewRow) { continue }
-                $nr = ([string]$zeile.Cells[0].Value).Trim()
-                if (-not $nr) { continue }
-                $liste += [ordered]@{ Nummer = $nr; Bezeichnung = ([string]$zeile.Cells[1].Value).Trim(); Anteil = ([string]$zeile.Cells[2].Value).Trim() }
-            }
-            , $liste
-        }
-
-        # Sofort merken, sobald sich etwas aendert (bleibt auch nach Neustart erhalten)
-        $merken = {
-            # Nicht speichern, waehrend das Programm selbst Felder fuellt (z. B. nach Uebernahme vom Handy) -
-            # sonst wuerde der alte Stand der Projekttabelle die neuen Daten ueberschreiben
-            if ($script:Laden) { return }
-            $e2 = Get-FensterEinst
-            $e2.Personalnummer = $tbPnr.Text.Trim()
-            $e2.Name = $tbName.Text.Trim()
-            $f.Text = $(if ($e2.Name) { 'Stundennachweis - ' + $e2.Name } else { 'Stundennachweis' })
-            $e2.Projekte = & $leseGrid
-            Save-FensterEinst $e2
-            Save-ProjektSchnappschuss (Get-Date).Date
-        }
-
-        # Countdown: laeuft nur, solange der Haken gesetzt ist und nichts eingetippt wurde.
-        # Bei 0 wird die angezeigte Uhrzeit uebernommen.
+        # Automatisch schliessen (Einstellung): Countdown, der bei jedem Klick ins Fenster stoppt
         $script:Rest = $sekunden
         $timer = New-Object System.Windows.Forms.Timer
         $timer.Interval = 1000
@@ -2265,40 +2303,31 @@ function Start-App([string]$Modus) {
             if ($script:Rest -le 0) { $timer.Stop(); & $verstecken }
         })
         $stoppen = { $timer.Stop() }
-        $tb.Add_TextChanged({ & $zeigeGesamt })
-        foreach ($feld in $felder) {
-            $feld.Add_KeyDown({ & $stoppen })
-            $feld.Add_MouseDown({ & $stoppen })
-            $feld.Add_TextChanged({ & $merken })
-        }
-        $grid.Add_CellBeginEdit({ & $stoppen })
-        $grid.Add_MouseDown({ & $stoppen })
-        $grid.Add_CellEndEdit({
-            & $merken
-            $zelle = $grid.Rows[$_.RowIndex].Cells[2]
-            try { [void](ConvertTo-Anteil ([string]$zelle.Value)); $zelle.Style.BackColor = [System.Drawing.Color]::Empty }
-            catch { $zelle.Style.BackColor = [System.Drawing.Color]::MistyRose }
-            & $zeigeGesamt
-        })
-        $grid.Add_UserDeletedRow({ & $merken; & $zeigeGesamt })
-
-
 
         $f.Icon = $symbol
-        # Hinweis, wenn Tage noch auf die Uebertragung in die Excel-Datei warten
+        # ---- Hinweis, wenn Tage noch auf die Uebertragung in die Excel-Datei warten (nur bei Bedarf sichtbar)
         $lblOffen = New-Object System.Windows.Forms.Label
-        $lblOffen.Location = New-Object System.Drawing.Point(12, 408)
-        $lblOffen.Size = New-Object System.Drawing.Size(436, 20)
-        $lblOffen.ForeColor = [System.Drawing.Color]::DarkOrange
+        $lblOffen.Location = New-Object System.Drawing.Point($RAND, 540)
+        $lblOffen.Size = New-Object System.Drawing.Size($BREITE, 36)
+        $lblOffen.ForeColor = $farbeOrange
         $lblOffen.Font = New-Object System.Drawing.Font('Segoe UI', 9)
+        $lblOffen.Visible = $false
         $tip.SetToolTip($lblOffen, 'Die Excel-Datei war nicht erreichbar. Die Zeiten sind lokal gespeichert und werden automatisch nachgetragen, sobald die Datei wieder verfuegbar ist.')
+        $script:HinweisDa = $false
+        $passeGroesse = {
+            $h = $(if ($script:HinweisDa) { $HOEHE_MIT_HINWEIS } else { $HOEHE_OHNE_HINWEIS })
+            if ($script:Fenstergroesse.Height -ne $h) {
+                $script:Fenstergroesse = New-Object System.Drawing.Size(460, $h)
+                $f.ClientSize = $script:Fenstergroesse
+            }
+        }
 
         $script:OffenVorher = @()
         $script:LetzterVersuch = Get-Date
         $pruefeOffen = {
             $offen = @(Get-OffeneTage -MitHeute:(Test-ExcelGesperrt))
             if ($offen.Count -gt 0) {
-                $lblOffen.Text = ('Noch nicht in Excel: ' + (($offen | ForEach-Object { $_.ToString('ddd dd.MM.', $DeKultur) }) -join ', ') + ' - wird nachgetragen')
+                $lblOffen.Text = ([char]0x26A0 + ' Noch nicht in Excel: ' + (($offen | ForEach-Object { $_.ToString('ddd dd.MM.', $DeKultur) }) -join ', ') + ' ' + $strich + ' wird automatisch nachgetragen.')
                 # Alle 30 Minuten einen neuen Versuch starten
                 if (((Get-Date) - $script:LetzterVersuch).TotalMinutes -ge 30) { $script:LetzterVersuch = Get-Date; Start-Hintergrundsync }
             } else {
@@ -2308,9 +2337,11 @@ function Start-App([string]$Modus) {
                         ('In die Excel-Datei nachgetragen: ' + (($script:OffenVorher | ForEach-Object { $_.ToString('ddd dd.MM.', $DeKultur) }) -join ', ')), 'Info')
                 }
             }
+            $script:HinweisDa = ($offen.Count -gt 0)
+            $lblOffen.Visible = $script:HinweisDa
+            & $passeGroesse
             $script:OffenVorher = $offen
         }
-
         # ---------------- Statusleiste unten im Fenster
         $statusLeiste = New-Object System.Windows.Forms.StatusStrip
         $statusLeiste.SizingGrip = $false
@@ -2430,71 +2461,20 @@ function Start-App([string]$Modus) {
                 $(if ($script:HandyUebernommen) { "`r`nZuletzt: " + $script:HandyUebernommen } else { '' })
         }
 
-        $f.Controls.AddRange(@($lbl, $lblGesamt, $lblWoche, $tb, $lblOffen, $lblEnde, $tbEnde, $lblEndeHinweis, $btnDetails) + $beschriftungen + $felder + @($grid, $statusLeiste))
+        $f.Controls.AddRange($elemente.ToArray())
+        $f.Controls.Add($lblOffen)
+        $f.Controls.Add($statusLeiste)
+        # Klick ins Fenster haelt das automatische Schliessen an
+        foreach ($c in @($f) + $elemente.ToArray()) { $c.Add_MouseDown({ & $stoppen }) }
 
-        $sektion = @($beschriftungen[0], $tbPnr, $beschriftungen[1], $tbName, $lblPj, $grid)
-        $setzeDetails = {
-            param([bool]$Auf)
-            $script:DetailsOffen = $Auf
-            foreach ($c in $sektion) { $c.Visible = $Auf }
-            $pfeil = if ($Auf) { [char]0x25BC } else { [char]0x25B6 }
-            $btnDetails.Text = "$pfeil  Personalnummer, Name und Projekte"
-            if ($Auf) {
-                $lblOffen.Location = New-Object System.Drawing.Point(12, 408)
-                $script:Fenstergroesse = New-Object System.Drawing.Size(460, 458)
-            } else {
-                $lblOffen.Location = New-Object System.Drawing.Point(12, 182)
-                $script:Fenstergroesse = New-Object System.Drawing.Size(460, 232)
-            }
-            $f.ClientSize = $script:Fenstergroesse
-            $e2 = Get-FensterEinst; $e2.DetailsOffen = $Auf; Save-FensterEinst $e2
-        }
-        $btnDetails.Add_Click({ & $stoppen; & $setzeDetails (-not $script:DetailsOffen) })
-        & $setzeDetails $fe.DetailsOffen
-
-        $ladeTag = {
-            $script:Tag = (Get-Date).Date
-            $lbl.Text = 'Arbeitsbeginn ' + $script:Tag.ToString('ddd dd.MM.', $DeKultur) + ':'
-            $vorher = Get-TagesZeiten $script:Tag (Get-Stempel)
-            if ($vorher -and $vorher.Handy) { $lbl.Text = 'Arbeitsbeginn ' + $script:Tag.ToString('ddd dd.MM.', $DeKultur) + ' (Handy):' }
-            if ($vorher -and $vorher.Beginn) { $tb.Text = Format-Zeit $vorher.Beginn }
-            else { $tb.Text = Format-Zeit (Get-Minutengenau (Get-Date)) }
-            $tb.BackColor = [System.Drawing.SystemColors]::Window
-            & $ladeVortag
-        }
-        $ladeVortag = {
-            # Letzter Arbeitstag vor heute mit erfassten Zeiten (auch nach jeder Uebernahme vom Handy neu)
-            if ($tbEnde.Focused) { return }   # nicht, waehrend dort getippt wird
-            $script:VorTag = $null
-            $script:VorEnde = ''
-            $stempel = Get-Stempel
-            for ($i = 1; $i -le 14; $i++) {
-                $t = $script:Tag.AddDays(-$i)
-                if ($Einst.WochenendeUeberspringen -and ($t.DayOfWeek -eq 'Saturday' -or $t.DayOfWeek -eq 'Sunday')) { continue }
-                $z = Get-TagesZeiten $t $stempel
-                if ($z) { $script:VorTag = $t; $script:VorHandy = $z.Handy; if ($z.Ende) { $script:VorEnde = Format-Zeit $z.Ende }; break }
-            }
-            $tbEnde.BackColor = [System.Drawing.SystemColors]::Window
-            if ($script:VorTag) {
-                $lblEnde.Text = 'Arbeitsende ' + $script:VorTag.ToString('ddd dd.MM.', $DeKultur) + ':'
-                $tbEnde.Text = $script:VorEnde
-                $lblEndeHinweis.Text = $(if ($script:VorHandy -and $script:VorEnde) { '(vom Handy)' } elseif ($script:VorEnde) { '(beim Herunterfahren)' } else { '(fehlt - bitte eintragen)' })
-                $lblEnde.Visible = $true; $tbEnde.Visible = $true; $lblEndeHinweis.Visible = $true
-            } else {
-                $lblEnde.Visible = $false; $tbEnde.Visible = $false; $lblEndeHinweis.Visible = $false
-            }
-        }
         $brauchtBeginn = {
             $h = (Get-Date).Date
             $wochenende = ($h.DayOfWeek -eq 'Saturday' -or $h.DayOfWeek -eq 'Sunday')
             (-not (Test-BeginnErfasst $h)) -and -not ($Einst.WochenendeUeberspringen -and $wochenende)
         }
         $zeigen = {
-            if (-not $f.Visible) {
-                # Neuer Tag oder noch kein Beginn: Vorschlag auf die aktuelle Uhrzeit setzen
-                if ((Get-Date).Date -ne $script:Tag -or (& $brauchtBeginn)) { & $ladeTag }
-                else { & $ladeVortag }
-            }
+            & $aktualisiere
+            & $pruefeOffen
             # Reihenfolge wichtig: erst anzeigen, dann aus dem minimierten Zustand holen,
             # dann Groesse und Position setzen - sonst bleibt nur die kleine Titelleiste uebrig.
             $f.Show()
@@ -2504,13 +2484,10 @@ function Start-App([string]$Modus) {
             $f.Location = New-Object System.Drawing.Point(($bereich.Right - $f.Width - 12), ($bereich.Top + 12))
             $f.BringToFront()
             $f.Activate()
-            $tb.Focus(); $tb.SelectAll()
-            & $zeigeGesamt
             if ((Get-FensterEinst).AutomatischSchliessen) { $script:Rest = $sekunden; $timer.Start() }
         }
         $verstecken = {
             & $stoppen
-            & $merken
             $f.Hide()
             if (-not $script:HinweisGezeigt) {
                 $script:HinweisGezeigt = $true
@@ -2529,9 +2506,7 @@ function Start-App([string]$Modus) {
         })
         $f.Add_FormClosing({
             if ($_.CloseReason -eq 'UserClosing' -and -not $script:Beenden) { $_.Cancel = $true; & $verstecken }
-            else { & $merken }
         })
-
         # ---------------- Fenster "Vom Handy uebernehmen"
         $ue = [char]0x00FC; $oe = [char]0x00F6; $ae = [char]0x00E4
         $hf = New-Object System.Windows.Forms.Form
@@ -2688,17 +2663,7 @@ function Start-App([string]$Modus) {
                     throw
                 }
                 $script:AutoCodeFalsch = $false
-                $feH = Get-FensterEinst
-                # Projekte, Name/Personalnummer und Arbeitsende vom Handy im Hauptfenster anzeigen
-                $script:Laden = $true
-                try {
-                    & $ladeProjekte
-                    if ($tbPnr.Text -ne $feH.Personalnummer) { $tbPnr.Text = $feH.Personalnummer }
-                    if ($tbName.Text -ne $feH.Name) { $tbName.Text = $feH.Name }
-                    & $ladeVortag
-                } finally { $script:Laden = $false }
-                & $zeigeGesamt
-                $f.Text = $(if ($feH.Name) { 'Stundennachweis - ' + $feH.Name } else { 'Stundennachweis' })
+                & $aktualisiere   # Zeiten, Projekte, Name/Personalnummer vom Handy im Hauptfenster anzeigen
                 $hStatus.ForeColor = [System.Drawing.Color]::DarkGreen
                 if ($neu.Count -eq 0) {
                     $hStatus.Text = 'Fertig - auf dem Handy waren keine neuen Tage.'
@@ -2707,8 +2672,7 @@ function Start-App([string]$Modus) {
                     Start-Hintergrundsync
                     Register-HotspotAus
                     $script:LetzterVersuch = Get-Date
-                    if (-not $f.Visible) { & $ladeTag }
-                    & $zeigeGesamt
+                    & $aktualisiere
                 }
                 if ($hHotspotAus.Visible -and $hHotspotAus.Checked -and $script:HotspotVonUns) {
                     try { Stop-PcHotspot; $hHotspot.Text = 'Hotspot wieder ausgeschaltet.'; $hHotspotAus.Visible = $false } catch { }
@@ -2927,7 +2891,6 @@ function Start-App([string]$Modus) {
             Invoke-Deinstallation
             if (Test-HotspotBeimStart) { Start-Hintergrund 'HotspotAus' }
             $script:Beenden = $true
-            & $merken
             $tray.Visible = $false
             [System.Windows.Forms.Application]::Exit()
         })
@@ -3047,7 +3010,6 @@ function Start-App([string]$Modus) {
         [void]$menu.Items.Add((New-Object System.Windows.Forms.ToolStripSeparator))
         [void]$menu.Items.Add('Beenden', $null, {
             $script:Beenden = $true
-            & $merken
             if (Test-HotspotBeimStart) { Start-Hintergrund 'HotspotAus' }
             $tray.Visible = $false
             [System.Windows.Forms.Application]::Exit()
@@ -3106,21 +3068,13 @@ function Start-App([string]$Modus) {
                 }
                 $script:HandyKontakt = Get-Date
                 if ($neu.Count -gt 0) { $script:HandyUebernommen = ('{0} Tag(e) ' + [char]0x00FC + 'bernommen {1}') -f $neu.Count, (Get-Date).ToString('HH:mm') }
-                $feA = Get-FensterEinst
-                $script:Laden = $true
-                try {
-                    & $ladeProjekte
-                    if ($tbPnr.Text -ne $feA.Personalnummer) { $tbPnr.Text = $feA.Personalnummer }
-                    if ($tbName.Text -ne $feA.Name) { $tbName.Text = $feA.Name }
-                    & $ladeVortag
-                } finally { $script:Laden = $false }
+                & $aktualisiere
                 if ($neu.Count -gt 0) {
                     $tray.ShowBalloonTip(5000, 'Stundennachweis', ('Vom Handy ' + [char]0x00FC + 'bernommen: ' + (Format-HandyTage $neu)), 'Info')
                     Start-Hintergrundsync
                     Register-HotspotAus
                     $script:LetzterVersuch = Get-Date
-                    if (-not $f.Visible) { & $ladeTag }
-                    & $zeigeGesamt
+                    & $aktualisiere
                 }
             } catch {
                 Write-Protokoll "Automatische Uebernahme vom Handy: $($_.Exception.Message)"
@@ -3139,16 +3093,14 @@ function Start-App([string]$Modus) {
             if ($evNeustart.WaitOne(0)) {
                 # Update eingespielt: beenden, das Update startet die neue Version
                 $script:Beenden = $true
-                & $merken
-                $tray.Visible = $false
+                    $tray.Visible = $false
                 [System.Windows.Forms.Application]::Exit()
             }
             if ($evPruefen.WaitOne(0) -and (& $brauchtBeginn) -and (Test-FensterBeimStart)) { & $zeigen }
         })
         $post.Start()
 
-        & $ladeTag
-        & $zeigeGesamt
+        & $aktualisiere
         & $pruefeOffen
         & $zeigeStatus
         $uhr.Start()
