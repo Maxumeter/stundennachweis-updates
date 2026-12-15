@@ -12,7 +12,7 @@
       - beim Anmelden und Entsperren   -> -Aktion Kommen
         Startet das Programm; ist heute noch kein KOMMEN erfasst, erscheint das Fenster.
       - beim Herunterfahren            -> -Aktion Herunterfahren
-        Notloesung: fehlt in der App das GEHEN, gilt diese Uhrzeit als Arbeitsende.
+        Uebertraegt noch offene Tage in die Excel-Datei (erfasst keine Uhrzeit).
     Sperren (Windows-Taste + L) loest nichts aus.
     Alle Angaben landen zuerst in einer lokalen Datei und werden dann in die
     Excel-Datei uebertragen (klappt das nicht, beim naechsten Mal).
@@ -1682,7 +1682,7 @@ function Invoke-Einrichtung {
         $runter.Subscription = '<QueryList><Query Id="0" Path="System"><Select Path="System">*[System[Provider[@Name=''User32''] and EventID=1074]]</Select></Query></QueryList>'
         $runter.Enabled = $true
         Register-ScheduledTask -TaskName $AufgabeHerunterfahren -Force `
-            -Description 'Traegt beim Herunterfahren das Arbeitsende ein.' `
+            -Description 'Uebertraegt beim Herunterfahren noch offene Tage in die Excel-Datei.' `
             -Trigger @($runter) `
             -Action (New-ScheduledTaskAction -Execute $exe -Argument 'Herunterfahren' -WorkingDirectory $PSScriptRoot) `
             -Principal $principal `
@@ -1747,8 +1747,8 @@ th { background: #eef4fa; }
 <table>
 <tr><th></th><th>PC-Programm</th><th>Handy-App</th></tr>
 <tr><td class="k">Wof&uuml;r</td><td>Tage am B&uuml;ro-PC und das Eintragen in die Excel-Datei</td><td>Tage ohne PC: Baustelle, Kunde, Au&szlig;endienst</td></tr>
-<tr><td class="k">Beginn</td><td>Fenster oben rechts beim ersten Anmelden/Entsperren</td><td>Knopf <b>KOMMEN</b></td></tr>
-<tr><td class="k">Ende</td><td>beim Herunterfahren des PCs</td><td>Knopf <b>GEHEN</b></td></tr>
+<tr><td class="k">Beginn</td><td>&ndash; (zeigt nur an)</td><td>Knopf <b>KOMMEN</b></td></tr>
+<tr><td class="k">Ende</td><td>&ndash; (zeigt nur an)</td><td>Knopf <b>GEHEN</b></td></tr>
 <tr><td class="k">Excel</td><td>tr&auml;gt alles ein (auch die Handy-Zeiten)</td><td>schickt die Zeiten an den PC</td></tr>
 </table>
 <div class="box"><b>Grundregel:</b> Das Handy hat immer Vorrang. Gibt es f&uuml;r einen Tag Zeiten vom Handy, gelten diese &ndash; auch wenn der PC etwas anderes erfasst hat.</div>
@@ -1756,7 +1756,7 @@ th { background: #eef4fa; }
 <h2 id="pc">2. Einrichten am PC (einmalig)</h2>
 <ol>
 <li>Die drei Dateien <b>Stundennachweis.exe</b>, <b>Stundennachweis.ps1</b> und <b>version.json</b> in einen festen Ordner legen, z.&nbsp;B. <i>Dokumente\Stundennachweis</i>.</li>
-<li><b>Stundennachweis.exe</b> doppelklicken. Das Programm richtet sich selbst ein: Start beim Anmelden/Entsperren, Arbeitsende beim Herunterfahren, Eintrag im Startmen&uuml;.</li>
+<li><b>Stundennachweis.exe</b> doppelklicken. Das Programm richtet sich selbst ein: Start beim Anmelden/Entsperren, &Uuml;bertragung offener Tage beim Herunterfahren, Eintrag im Startmen&uuml;.</li>
 <li>Im Fenster <b>Einstellungen</b> mit &bdquo;Durchsuchen &hellip;&ldquo; den Excel-Stundennachweis ausw&auml;hlen, &bdquo;Pr&uuml;fen&ldquo; und &bdquo;Speichern&ldquo;.</li>
 <li>Name, Personalnummer und Projekte tr&auml;gst du nur in der <b>App</b> ein &ndash; der PC &uuml;bernimmt sie beim Abgleich. Am PC gibt es dazu keine Eingabefelder mehr.</li>
 </ol>
@@ -1775,7 +1775,7 @@ th { background: #eef4fa; }
 <li><b>Kommen/Gehen</b> werden &uuml;ber die App erfasst und automatisch an den PC &uuml;bertragen. Der PC tr&auml;gt alles in die Excel-Datei ein.</li>
 <li>Das PC-Fenster ist eine reine <b>Anzeige</b> mit vier Bereichen: <b>Heute</b> (Kommen, Gehen, Arbeitszeit), <b>Diese Woche</b> (jeder Tag mit Stunden und Summe), <b>Projekte heute</b> (Stunden je Projekt) und <b>Person</b> (Name, Personalnummer). Unten zeigt die Statusleiste Hotspot, Excel-Datei und Handy.</li>
 <li>Korrigieren geht nur in der App (unter &bdquo;Erfasste Tage&ldquo;).</li>
-<li>Fehlt in der App das GEHEN, gilt als Notl&ouml;sung das <b>Herunterfahren des PCs</b> als Arbeitsende. Nur sperren (Windows-Taste + L) z&auml;hlt nicht.</li>
+<li>Der PC erfasst <b>keine</b> Uhrzeiten (auch nicht beim Herunterfahren). Vergessenes GEHEN in der App unter &bdquo;Erfasste Tage&ldquo; nachtragen.</li>
 </ol>
 
 <h2 id="unterwegs">5. Ein Tag unterwegs (mit der App)</h2>
@@ -1846,10 +1846,10 @@ th { background: #eef4fa; }
 <tr><td>Fenster erscheint nicht</td><td>Uhr-Symbol neben der Uhr anklicken (evtl. hinter <b>^</b>), oder Stundennachweis im Startmen&uuml;.</td></tr>
 <tr><td>Handy wird nicht gefunden</td><td>App &ouml;ffnen, Handy im Hotspot des PCs? Code richtig (Statusleiste &bdquo;Code passt nicht&ldquo;)? Notfalls unter &bdquo;Vom Handy &uuml;bernehmen&ldquo; die Adresse aus der App eintragen.</td></tr>
 <tr><td>Excel: gesperrt</td><td>Jemand hat die Datei offen &ndash; das Programm tr&auml;gt nach, sobald sie frei ist.</td></tr>
-<tr><td>Arbeitsende fehlt</td><td>PC wurde nicht heruntergefahren &ndash; am n&auml;chsten Morgen im Fenster nachtragen.</td></tr>
+<tr><td>Arbeitsende fehlt</td><td>In der App wurde kein GEHEN getippt &ndash; in der App unter &bdquo;Erfasste Tage&ldquo; nachtragen.</td></tr>
 <tr><td>Etwas ist unklar</td><td>Rechtsklick auf das Uhr-Symbol &rarr; <b>Protokoll anzeigen</b>. Dort steht, was das Programm gemacht hat.</td></tr>
 </table>
-<div class="warn">Zum Feierabend den PC <b>herunterfahren</b> &ndash; nur dann wird das Arbeitsende automatisch eingetragen.</div>
+<div class="warn">Zum Feierabend in der App <b>GEHEN</b> tippen &ndash; der PC erfasst selbst keine Zeiten.</div>
 </body></html>
 '@
 
@@ -3138,12 +3138,8 @@ function Start-App([string]$Modus) {
 $mutex = New-Object System.Threading.Mutex($false, 'Local\Stundennachweis')
 $hatMutex = $false
 try {
-    # Stempel immer sofort setzen (schnell, auch beim Herunterfahren).
-    if ($Aktion -eq 'Herunterfahren') {
-        if (Test-AutomatischerNeustart) { Write-Protokoll 'Automatischer Neustart durch Windows - kein Arbeitsende eingetragen.'; return }
-        Add-Stempel 'Gehen'
-        try { $Einst = Get-Einstellungen; Save-ProjektSchnappschuss (Get-Date).Date } catch { }
-    }
+    # Beim Herunterfahren wird KEINE Uhrzeit mehr erfasst - Kommen/Gehen kommen nur noch aus der App.
+    # Es werden nur noch offene Tage in die Excel-Datei uebertragen (siehe unten).
     $Einst = Get-Einstellungen
     # Die App laeuft den ganzen Tag - ausserhalb der Sperre fuer die Excel-Uebertragung.
     if ($Aktion -eq 'Kommen') { Start-App 'Pruefen'; return }
