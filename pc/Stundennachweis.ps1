@@ -1773,7 +1773,7 @@ th { background: #eef4fa; }
 <h2 id="buero">4. Ein Tag im B&uuml;ro</h2>
 <ol>
 <li><b>Kommen/Gehen</b> werden &uuml;ber die App erfasst und automatisch an den PC &uuml;bertragen. Der PC tr&auml;gt alles in die Excel-Datei ein.</li>
-<li>Das PC-Fenster ist eine reine <b>Anzeige</b> mit vier Bereichen: <b>Heute</b> (Kommen, Gehen, Arbeitszeit), <b>Diese Woche</b> (jeder Tag mit Stunden und Summe), <b>Projekte heute</b> (Stunden je Projekt) und <b>Person</b> (Name, Personalnummer). Unten zeigt die Statusleiste Hotspot, Excel-Datei und Handy.</li>
+<li>Das PC-Fenster ist eine reine <b>Anzeige</b> mit vier Bereichen: <b>Heute</b> (Kommen, Gehen, angewendete Pause, Arbeitszeit), <b>Diese Woche</b> (jeder Tag mit Stunden und Summe), <b>Projekte heute</b> (Stunden je Projekt) und <b>Person</b> (Name, Personalnummer). Unten zeigt die Statusleiste Hotspot, Excel-Datei und Handy.</li>
 <li>Korrigieren geht nur in der App (unter &bdquo;Erfasste Tage&ldquo;).</li>
 <li>Der PC erfasst <b>keine</b> Uhrzeiten (auch nicht beim Herunterfahren). Vergessenes GEHEN in der App unter &bdquo;Erfasste Tage&ldquo; nachtragen.</li>
 </ol>
@@ -2048,7 +2048,7 @@ function Start-App([string]$Modus) {
 
         # Einheitliches Raster fuer alle Abschnitte
         $RAND = 16; $WERT_X = 140; $BREITE = 428
-        $HOEHE_OHNE_HINWEIS = 566; $HOEHE_MIT_HINWEIS = 606
+        $HOEHE_OHNE_HINWEIS = 588; $HOEHE_MIT_HINWEIS = 628
         $script:Fenstergroesse = New-Object System.Drawing.Size(460, $HOEHE_OHNE_HINWEIS)
         $f.ClientSize = $script:Fenstergroesse
         $farbeTitel  = [System.Drawing.Color]::FromArgb(0, 84, 147)
@@ -2115,25 +2115,27 @@ function Start-App([string]$Modus) {
         $tHeute = New-Abschnitt 'HEUTE' 14
         $vKommen = New-Zeile 'Kommen' 40
         $vGehen  = New-Zeile 'Gehen' 62
-        $vArbeit = New-Zeile 'Arbeitszeit' 84
+        $vPause  = New-Zeile 'Pause' 84
+        $tip.SetToolTip($vPause, 'Angewendete Pause: bis 6 Stunden Anwesenheit 0:15, darueber 0:45 (in den Einstellungen aenderbar)')
+        $vArbeit = New-Zeile 'Arbeitszeit' 106
         $vArbeit.Font = $schriftFett
         $tip.SetToolTip($vArbeit, 'Arbeitszeit heute bis jetzt (bzw. bis Gehen), Pause bereits abgezogen')
 
         # ---- 2. Diese Woche
-        [void](New-Abschnitt 'DIESE WOCHE' 118)
-        $lvWoche = New-Liste 144 132 @(@('Tag', 126), @('Kommen', 90, 'Right'), @('Gehen', 90, 'Right'), @('Stunden', 100, 'Right'))
-        $vSumme = New-Zeile 'Summe Woche' 282
+        [void](New-Abschnitt 'DIESE WOCHE' 140)
+        $lvWoche = New-Liste 166 132 @(@('Tag', 126), @('Kommen', 90, 'Right'), @('Gehen', 90, 'Right'), @('Stunden', 100, 'Right'))
+        $vSumme = New-Zeile 'Summe Woche' 304
         $vSumme.Font = $schriftFett
         $tip.SetToolTip($vSumme, 'Vergangene Tage wie in der Excel-Datei (Gesamtstunden), heute bis jetzt mit Pause')
 
         # ---- 3. Projekte heute
-        [void](New-Abschnitt 'PROJEKTE HEUTE' 316)
-        $lvProjekte = New-Liste 342 110 @(@('Auftragsnr.', 120), @('Bezeichnung', 196), @('Stunden', 90, 'Right'))
+        [void](New-Abschnitt 'PROJEKTE HEUTE' 338)
+        $lvProjekte = New-Liste 364 110 @(@('Auftragsnr.', 120), @('Bezeichnung', 196), @('Stunden', 90, 'Right'))
 
         # ---- 4. Person
-        [void](New-Abschnitt 'PERSON  (wird in der App eingetragen)' 466)
-        $vName = New-Zeile 'Name' 492
-        $vPnr  = New-Zeile 'Personalnr.' 514
+        [void](New-Abschnitt 'PERSON  (wird in der App eingetragen)' 488)
+        $vName = New-Zeile 'Name' 514
+        $vPnr  = New-Zeile 'Personalnr.' 536
 
         # Alles neu anzeigen (Zeiten, Woche, Projekte, Person) - wird alle 15 s und nach jeder Uebernahme aufgerufen
         $aktualisiere = {
@@ -2148,13 +2150,15 @@ function Start-App([string]$Modus) {
             $z = Get-TagesZeiten $heute $stempel
             $quelle = $(if ($z -and $z.Handy) { '   (Handy)' } else { '' })
             $std = 0.0
+            $pauseZeit = $null
             if ($z -and $null -ne $z.Beginn) {
                 $vKommen.Text = (Format-Zeit $z.Beginn) + $quelle
                 $vKommen.ForeColor = $farbeText
                 $bis = $(if ($null -ne $z.Ende) { $z.Ende } else { Get-Minutengenau (Get-Date) })
                 $anw = $bis - $z.Beginn
                 if ($anw.TotalMinutes -gt 0) {
-                    $arb = $anw - (Get-PauseFuer $anw)
+                    $pauseZeit = Get-PauseFuer $anw
+                    $arb = $anw - $pauseZeit
                     if ($arb.TotalMinutes -gt 0) { $std = $arb.TotalHours }
                 }
             } else {
@@ -2167,6 +2171,16 @@ function Start-App([string]$Modus) {
                 $vGehen.Text = 'noch bei der Arbeit'; $vGehen.ForeColor = $farbeGrau
             } else {
                 $vGehen.Text = $strich; $vGehen.ForeColor = $farbeGrau
+            }
+            # Angewendete Pause (0:15 bis 6 h Anwesenheit, darueber 0:45)
+            if ($null -ne $pauseZeit) {
+                $vPause.Text = (Format-Zeit $pauseZeit) + ' h'
+                if ($null -eq $z.Ende -and $anw.TotalHours -le 6) {
+                    $vPause.Text += '   (ab 6 h Anwesenheit ' + (Format-Zeit (ConvertTo-Zeitspanne $Einst.Pause)) + ' h)'
+                }
+                $vPause.ForeColor = $farbeText
+            } else {
+                $vPause.Text = $strich; $vPause.ForeColor = $farbeGrau
             }
             $vArbeit.Text = Format-Stunden $std
 
@@ -2307,7 +2321,7 @@ function Start-App([string]$Modus) {
         $f.Icon = $symbol
         # ---- Hinweis, wenn Tage noch auf die Uebertragung in die Excel-Datei warten (nur bei Bedarf sichtbar)
         $lblOffen = New-Object System.Windows.Forms.Label
-        $lblOffen.Location = New-Object System.Drawing.Point($RAND, 540)
+        $lblOffen.Location = New-Object System.Drawing.Point($RAND, 562)
         $lblOffen.Size = New-Object System.Drawing.Size($BREITE, 36)
         $lblOffen.ForeColor = $farbeOrange
         $lblOffen.Font = New-Object System.Drawing.Font('Segoe UI', 9)
