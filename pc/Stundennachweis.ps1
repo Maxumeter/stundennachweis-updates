@@ -1162,35 +1162,104 @@ function Connect-BtSocket($Service) {
     throw ('Verbindung zum Handy fehlgeschlagen - ' + ($fehler -join ' / '))
 }
 
+$BtKanalCode = @'
+using System;
+using System.IO;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+namespace Stundennachweis {
+    // SOCKADDR_BTH (gepackt, 30 Byte): Familie(2) Adresse(8) Dienst-GUID(16) Kanal(4).
+    // Kanal 0 = Windows sucht den Kanal selbst ueber die Dienst-GUID (SDP).
+    public class BtEndPunkt : EndPoint {
+        private ulong adresse; private Guid dienst;
+        public BtEndPunkt(ulong adresse, Guid dienst) { this.adresse = adresse; this.dienst = dienst; }
+        public override AddressFamily AddressFamily { get { return (AddressFamily)32; } }
+        public override SocketAddress Serialize() {
+            SocketAddress sa = new SocketAddress((AddressFamily)32, 30);
+            byte[] a = BitConverter.GetBytes(adresse);
+            for (int i = 0; i < 8; i++) sa[2 + i] = a[i];
+            byte[] g = dienst.ToByteArray();
+            for (int i = 0; i < 16; i++) sa[10 + i] = g[i];
+            return sa;
+        }
+        public override EndPoint Create(SocketAddress sa) { return this; }
+    }
+    public static class BtKanal {
+        public static string Anfrage(ulong adresse, Guid dienst, string befehl, int zeitMs) {
+            using (Socket s = new Socket((AddressFamily)32, SocketType.Stream, (ProtocolType)3)) {
+                s.ReceiveTimeout = zeitMs; s.SendTimeout = zeitMs;
+                IAsyncResult r = s.BeginConnect(new BtEndPunkt(adresse, dienst), null, null);
+                if (!r.AsyncWaitHandle.WaitOne(zeitMs)) { s.Close(); throw new TimeoutException("Zeitueberschreitung beim Verbinden"); }
+                s.EndConnect(r);
+                s.Send(Encoding.UTF8.GetBytes(befehl + "\n"));
+                MemoryStream ms = new MemoryStream();
+                byte[] puffer = new byte[4096];
+                while (true) {
+                    int n = s.Receive(puffer);
+                    if (n <= 0) break;
+                    int nl = Array.IndexOf(puffer, (byte)10, 0, n);
+                    if (nl >= 0) { ms.Write(puffer, 0, nl); break; }
+                    ms.Write(puffer, 0, n);
+                }
+                return Encoding.UTF8.GetString(ms.ToArray()).Trim();
+            }
+        }
+    }
+}
+'@
+
+function Get-BtAdresse($Service) {
+    # Bluetooth-Adresse des Handys als Zahl (z. B. 54:DD:4F:0B:FF:D3)
+    try { $a = [uint64]$Service.Device.BluetoothAddress; if ($a -gt 0) { return $a } } catch { }
+    $h = ([string]$Service.ConnectionHostName) -replace '[^0-9A-Fa-f]', ''
+    if ($h.Length -eq 12) { return [Convert]::ToUInt64($h, 16) }
+    throw 'Bluetooth-Adresse des Handys unbekannt'
+}
+
 function Invoke-BtAnfrage($Service, [string]$Befehl) {
     # Oeffnet eine frische RFCOMM-Verbindung, sendet eine Befehlszeile und liest die Antwortzeile.
     # (Das Handy beantwortet pro Verbindung genau eine Zeile und schliesst dann.)
-    $sock = Connect-BtSocket $Service
+    # Weg A: direkter Windows-Bluetooth-Socket (kleines C#-Stueck) - zuverlaessig.
+    # Weg B (nur falls A nicht geht): Windows-Runtime-Socket mit .NET-Streams.
+    $fehlerA = ''
     try {
-        $writer = New-Object Windows.Storage.Streams.DataWriter($sock.OutputStream)
-        $writer.WriteBytes([System.Text.Encoding]::UTF8.GetBytes($Befehl + "`n"))
-        [void](Invoke-BtWarten ($writer.StoreAsync()) ([uint32]) 15000)
-        [void](Invoke-BtWarten ($writer.FlushAsync()) ([bool]) 15000)
-        [void]$writer.DetachStream()
-        $reader = New-Object Windows.Storage.Streams.DataReader($sock.InputStream)
-        $reader.InputStreamOptions = [Windows.Storage.Streams.InputStreamOptions]::Partial
-        $bytes = New-Object System.Collections.Generic.List[byte]
-        $fertig = $false
-        $bis = (Get-Date).AddSeconds(20)
-        while (-not $fertig -and (Get-Date) -lt $bis) {
-            $n = Invoke-BtWarten ($reader.LoadAsync(4096)) ([uint32]) 20000
-            if ($n -lt 1) { break }   # Handy hat die Verbindung geschlossen
-            for ($i = 0; $i -lt $n; $i++) {
-                $b = $reader.ReadByte()
-                if ($b -eq 10) { $fertig = $true; break }
-                [void]$bytes.Add($b)
+        if (-not ('Stundennachweis.BtKanal' -as [type])) { Add-Type -TypeDefinition $BtKanalCode -Language CSharp }
+        $antwort = [Stundennachweis.BtKanal]::Anfrage((Get-BtAdresse $Service), [guid]$BluetoothDienst, $Befehl, 20000)
+        if (-not $antwort) { throw 'Das Handy hat nicht geantwortet (App im Vordergrund?)' }
+        $script:BtWeg = 'Windows-Socket'
+        return $antwort
+    } catch {
+        $fehlerA = Get-InnersterFehler $_
+    }
+    try {
+        $sock = Connect-BtSocket $Service
+        try {
+            $aus = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForWrite($sock.OutputStream)
+            $raus = [System.Text.Encoding]::UTF8.GetBytes($Befehl + "`n")
+            $aus.Write($raus, 0, $raus.Length); $aus.Flush()
+            $ein = [System.IO.WindowsRuntimeStreamExtensions]::AsStreamForRead($sock.InputStream)
+            $ms = New-Object System.IO.MemoryStream
+            $puffer = New-Object byte[] 4096
+            $bis = (Get-Date).AddSeconds(20)
+            while ((Get-Date) -lt $bis) {
+                $t = $ein.ReadAsync($puffer, 0, $puffer.Length)
+                if (-not $t.Wait(20000)) { throw 'Zeitueberschreitung beim Lesen' }
+                $n = $t.Result
+                if ($n -le 0) { break }
+                $nl = [Array]::IndexOf($puffer, [byte]10, 0, $n)
+                if ($nl -ge 0) { $ms.Write($puffer, 0, $nl); break }
+                $ms.Write($puffer, 0, $n)
             }
+            $antwort = [System.Text.Encoding]::UTF8.GetString($ms.ToArray()).Trim()
+            if (-not $antwort) { throw 'Das Handy hat nicht geantwortet (App im Vordergrund?)' }
+            $script:BtWeg = 'WinRT-Socket'
+            return $antwort
+        } finally {
+            try { $sock.Dispose() } catch { }
         }
-        try { [void]$reader.DetachStream() } catch { }
-        if ($bytes.Count -eq 0) { throw 'Das Handy hat nicht geantwortet (App im Vordergrund?)' }
-        return [System.Text.Encoding]::UTF8.GetString($bytes.ToArray()).Trim()
-    } finally {
-        try { $sock.Dispose() } catch { }
+    } catch {
+        throw ('Weg A: ' + $fehlerA + ' / Weg B: ' + (Get-InnersterFehler $_))
     }
 }
 
@@ -1366,7 +1435,7 @@ function Invoke-BluetoothTest {
             } catch { $b.Add('  Zugriff: ' + (Get-InnersterFehler $_)) }
             try {
                 $antwort = Invoke-BtAnfrage $svc 'HALLO'
-                $b.Add('  HALLO -> ' + $antwort)
+                $b.Add('  HALLO -> ' + $antwort + '   (ueber ' + $script:BtWeg + ')')
                 if ($code -match '^\d{6}$') {
                     $d = Invoke-BtAnfrage $svc ('DATEN ' + $code)
                     if ($d -match '"fehler"') { $b.Add('  Code -> passt NICHT zur App') }
