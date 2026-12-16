@@ -31,7 +31,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Kommen', 'Beginn', 'Herunterfahren', 'Sync', 'Hotspot', 'HotspotAus', 'Update', 'Einrichten')]
+    [ValidateSet('Kommen', 'Beginn', 'Herunterfahren', 'Sync', 'Hotspot', 'HotspotAus', 'Update', 'Einrichten', 'BluetoothHolen')]
     [string]$Aktion = 'Sync'
 )
 
@@ -1153,6 +1153,12 @@ function Write-BtStatus([string]$Text) {
         Write-Protokoll ('Bluetooth: ' + $Text)
         try { $Text | Set-Content -LiteralPath $BtStatusDatei -Encoding UTF8 } catch { }
     }
+}
+
+function Get-BtStatusText {
+    # Letzte Bluetooth-Meldung (fuer den Hinweis in der Statusleiste)
+    try { if (Test-Path -LiteralPath $BtStatusDatei) { return (Get-Content -LiteralPath $BtStatusDatei -Raw -Encoding UTF8).Trim() } } catch { }
+    return 'noch kein Versuch'
 }
 
 function Get-BtDienste {
@@ -2395,6 +2401,7 @@ function Start-App([string]$Modus) {
                 } else {
                     $sbHandy.Text = 'Handy: per Bluetooth'; $sbHandy.ForeColor = [System.Drawing.SystemColors]::GrayText
                 }
+                $sbHandy.ToolTipText = 'Bluetooth: ' + (Get-BtStatusText)
                 $es = Get-ExcelStatus
                 if ($es -and $es.Status -eq 'ok') { $sbExcel.Text = 'Excel: ok'; $sbExcel.ForeColor = [System.Drawing.Color]::DarkGreen }
                 elseif ($es) { $sbExcel.Text = "Excel: $($es.Status)"; $sbExcel.ForeColor = [System.Drawing.Color]::DarkRed }
@@ -2472,7 +2479,8 @@ function Start-App([string]$Modus) {
                 $sbHandy.ForeColor = $farbe
             }
             $sbHandy.ToolTipText = 'Die Zeiten werden automatisch abgeholt, solange die App auf dem Handy offen ist.' +
-                $(if ($script:HandyUebernommen) { "`r`nZuletzt: " + $script:HandyUebernommen } else { '' })
+                $(if ($script:HandyUebernommen) { "`r`nZuletzt: " + $script:HandyUebernommen } else { '' }) +
+                $(if (Test-BluetoothUebertragung) { "`r`nBluetooth: " + (Get-BtStatusText) } else { '' })
         }
 
         $f.Controls.AddRange($elemente.ToArray())
