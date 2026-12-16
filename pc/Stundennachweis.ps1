@@ -52,6 +52,7 @@ $HandyDatei   = Join-Path $DatenOrdner 'handy.json'                   # vom Hand
 $HandyPort    = 8765
 $HotspotDatei = Join-Path $DatenOrdner 'hotspot.json'
 $BtStatusDatei = Join-Path $DatenOrdner 'bluetooth-status.json'   # letzte Bluetooth-Meldung (damit nicht alle 60 s dasselbe im Protokoll steht)
+$BtKontaktDatei = Join-Path $DatenOrdner 'bluetooth-kontakt.json'
 $ExcelStatusDatei = Join-Path $DatenOrdner 'excel-status.json'          # ob die Excel-Datei zuletzt beschreibbar war
 $UpdateStatusDatei = Join-Path $DatenOrdner 'update-status.json'        # Ergebnis der letzten Update-Pruefung
 $UpdateRepo = 'maxumeter/stundennachweis-updates'                      # oeffentlich, nur fertige Dateien - kein Token noetig
@@ -1273,6 +1274,20 @@ function Write-BtStatus([string]$Text) {
     }
 }
 
+function Set-BtKontakt([int]$Tage) {
+    # Letzter erfolgreicher Bluetooth-Abgleich (fuer die Statusleiste im Fenster, das in einem anderen Prozess laeuft)
+    $alt = Get-BtKontakt
+    $o = [ordered]@{ Zeit = (Get-Date).ToString('s'); Uebernommen = ''; UebernommenTage = 0 }
+    if ($alt) { $o.Uebernommen = [string]$alt.Uebernommen; $o.UebernommenTage = [int]$alt.UebernommenTage }
+    if ($Tage -gt 0) { $o.Uebernommen = (Get-Date).ToString('s'); $o.UebernommenTage = $Tage }
+    try { ($o | ConvertTo-Json) | Set-Content -LiteralPath $BtKontaktDatei -Encoding UTF8 } catch { }
+}
+
+function Get-BtKontakt {
+    try { if (Test-Path -LiteralPath $BtKontaktDatei) { return Get-Content -LiteralPath $BtKontaktDatei -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { }
+    return $null
+}
+
 function Get-BtStatusText {
     # Letzte Bluetooth-Meldung (fuer den Hinweis in der Statusleiste)
     try { if (Test-Path -LiteralPath $BtStatusDatei) { return (Get-Content -LiteralPath $BtStatusDatei -Raw -Encoding UTF8).Trim() } } catch { }
@@ -1375,6 +1390,7 @@ function Invoke-BluetoothHolen {
                 [void](Invoke-BtAnfrage $svc ('BESTAETIGEN ' + $code + ' ' + $tageTeil + ' ' + $projTeil))
                 $verbunden = $true
                 Write-BtStatus 'verbunden - Abgleich laeuft automatisch.'
+                Set-BtKontakt $neu.Count
                 if ($neu.Count -gt 0) {
                     Write-Protokoll ('Per Bluetooth uebernommen: ' + ($neu -join ', '))
                     Start-Hintergrundsync
@@ -2569,6 +2585,12 @@ function Start-App([string]$Modus) {
         $statusLeiste.SizingGrip = $false
         $statusLeiste.Font = New-Object System.Drawing.Font('Segoe UI', 9)
         $statusLeiste.ShowItemToolTips = $true
+        $sbVersion = New-Object System.Windows.Forms.ToolStripStatusLabel
+        $sbVersion.TextAlign = 'MiddleLeft'
+        $sbVersion.ForeColor = [System.Drawing.SystemColors]::GrayText
+        $sbTrenner0 = New-Object System.Windows.Forms.ToolStripStatusLabel
+        $sbTrenner0.Text = '|'
+        $sbTrenner0.ForeColor = [System.Drawing.SystemColors]::GrayText
         $sbHotspot = New-Object System.Windows.Forms.ToolStripStatusLabel
         $sbHotspot.TextAlign = 'MiddleLeft'
         $sbTrenner = New-Object System.Windows.Forms.ToolStripStatusLabel
@@ -2577,6 +2599,8 @@ function Start-App([string]$Modus) {
         $sbHandy = New-Object System.Windows.Forms.ToolStripStatusLabel
         $sbHandy.Spring = $true
         $sbHandy.TextAlign = 'MiddleLeft'
+        [void]$statusLeiste.Items.Add($sbVersion)
+        [void]$statusLeiste.Items.Add($sbTrenner0)
         [void]$statusLeiste.Items.Add($sbHotspot)
         $sbExcel = New-Object System.Windows.Forms.ToolStripStatusLabel
         $sbTrenner2 = New-Object System.Windows.Forms.ToolStripStatusLabel
@@ -2591,53 +2615,72 @@ function Start-App([string]$Modus) {
         try { $script:PcStart = (Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop).LastBootUpTime } catch { }
         $script:HandyKontakt = $null
         $script:HandyUebernommen = $null
+        $script:LaufendeVersion = Get-LokaleVersion
 
         $zeigeStatus = {
-            # --- Hotspot
-            if (-not (Test-WlanUebertragung)) {
-                $sbHotspot.Text = 'WLAN aus (nur Bluetooth)'
-                $sbHotspot.ForeColor = [System.Drawing.SystemColors]::GrayText
-                $sbHotspot.ToolTipText = 'Verbindung steht in den Einstellungen auf "Nur Bluetooth".'
-                if ($script:HandyKontakt -and ((Get-Date) - $script:HandyKontakt).TotalSeconds -lt 120) {
-                    $sbHandy.Text = 'Handy: zuletzt ' + $script:HandyKontakt.ToString('HH:mm'); $sbHandy.ForeColor = [System.Drawing.Color]::DarkGreen
-                } else {
-                    $sbHandy.Text = 'Handy: per Bluetooth'; $sbHandy.ForeColor = [System.Drawing.SystemColors]::GrayText
-                }
-                $sbHandy.ToolTipText = 'Bluetooth: ' + (Get-BtStatusText)
-                $es = Get-ExcelStatus
-                if ($es -and $es.Status -eq 'ok') { $sbExcel.Text = 'Excel: ok'; $sbExcel.ForeColor = [System.Drawing.Color]::DarkGreen }
-                elseif ($es) { $sbExcel.Text = "Excel: $($es.Status)"; $sbExcel.ForeColor = [System.Drawing.Color]::DarkRed }
-                return
-            }
-            $info = Get-HotspotInfo
-            $an = $null; $geraete = $null
-            try {
-                $tmS = Get-HotspotManager
-                $an = ($tmS.TetheringOperationalState -eq [Windows.Networking.NetworkOperators.TetheringOperationalState]::On)
-                $geraete = [int]$tmS.ClientCount
-            } catch { }
+            $gruen = [System.Drawing.Color]::DarkGreen
+            $grau = [System.Drawing.SystemColors]::GrayText
             $start = if ($script:PcStart) { ('PC gestartet um ' + $script:PcStart.ToString('HH:mm')) } else { '' }
-            if ($an -eq $true -or ($null -eq $an -and $info -and $info.Status -eq 'an')) {
-                $seit = ''
-                if ($info -and $info.Seit) { try { $seit = ' seit ' + ([datetime]::Parse([string]$info.Seit)).ToString('HH:mm') } catch { } }
-                $g = ''
-                if ($null -ne $geraete) { $g = $(if ($geraete -eq 1) { ' - 1 Ger' + [char]0x00E4 + 't' } else { " - $geraete Ger" + [char]0x00E4 + 'te' }) }
-                $sbHotspot.Text = "Hotspot an$seit$g"
-                $sbHotspot.ForeColor = [System.Drawing.Color]::DarkGreen
-                $sbHotspot.ToolTipText = ("WLAN-Name: {0}`r`nPasswort: {1}`r`n{2}" -f $info.Ssid, $info.Passwort, $start)
-            } elseif (-not (Test-HotspotBeimStart)) {
-                $sbHotspot.Text = 'Hotspot aus'
-                $sbHotspot.ForeColor = [System.Drawing.SystemColors]::GrayText
-                $sbHotspot.ToolTipText = ('Automatischer Hotspot ist in den Einstellungen abgeschaltet.' + "`r`n" + $start)
-            } elseif ($info -and $info.Status -eq 'fehler') {
-                $naechster = $script:LetzterHotspot.AddMinutes(10).ToString('HH:mm')
-                $sbHotspot.Text = "Hotspot aus (Versuch $naechster)"
-                $sbHotspot.ForeColor = [System.Drawing.Color]::DarkRed
-                $sbHotspot.ToolTipText = ("Fehler: {0}`r`n{1}" -f $info.Fehler, $start)
+
+            # --- Version (ganz links)
+            $verDatei = Get-LokaleVersion
+            if ($verDatei -gt $script:LaufendeVersion) {
+                $sbVersion.Text = ('Version {0} (neu: {1})' -f $script:LaufendeVersion, $verDatei)
+                $sbVersion.ForeColor = [System.Drawing.Color]::DarkOrange
+                $sbVersion.ToolTipText = ('Version {0} ist installiert und wird beim n' + [char]0x00E4 + 'chsten Start des Programms aktiv.') -f $verDatei
             } else {
-                $sbHotspot.Text = 'Hotspot startet ...'
-                $sbHotspot.ForeColor = [System.Drawing.Color]::DarkOrange
-                $sbHotspot.ToolTipText = $start
+                $sbVersion.Text = 'Version ' + $script:LaufendeVersion
+                $sbVersion.ForeColor = $grau
+                $us = Get-UpdateStatus
+                $sbVersion.ToolTipText = 'PC-Programm Version ' + $script:LaufendeVersion + $(if ($us -and $us.Text) { "`r`n" + $us.Text } else { '' })
+            }
+
+            # --- Verbindung: WLAN/Hotspot und/oder Bluetooth
+            $btKontakt = $null
+            $btK = Get-BtKontakt
+            if ($btK -and $btK.Zeit) { try { $btKontakt = [datetime]::Parse([string]$btK.Zeit) } catch { } }
+            $btText = ''; $btFarbe = $grau; $btTipp = 'Bluetooth: ' + (Get-BtStatusText)
+            if (Test-BluetoothUebertragung) {
+                $btStatus = Get-BtStatusText
+                if ($btKontakt -and ((Get-Date) - $btKontakt).TotalSeconds -lt 150) { $btText = 'Bluetooth: ok'; $btFarbe = $gruen }
+                elseif ($btStatus -eq 'noch kein Versuch' -or $btStatus -like 'verbunden*') { $btText = 'Bluetooth: bereit' }
+                else { $btText = 'Bluetooth: Fehler'; $btFarbe = [System.Drawing.Color]::DarkOrange }
+            }
+            if (-not (Test-WlanUebertragung)) {
+                $sbHotspot.Text = $btText
+                $sbHotspot.ForeColor = $btFarbe
+                $sbHotspot.ToolTipText = $btTipp + "`r`n" + 'WLAN/Hotspot ist aus (Einstellungen: "Nur Bluetooth").' + $(if ($start) { "`r`n" + $start } else { '' })
+            } else {
+                $info = Get-HotspotInfo
+                $an = $null; $geraete = $null
+                try {
+                    $tmS = Get-HotspotManager
+                    $an = ($tmS.TetheringOperationalState -eq [Windows.Networking.NetworkOperators.TetheringOperationalState]::On)
+                    $geraete = [int]$tmS.ClientCount
+                } catch { }
+                if ($an -eq $true -or ($null -eq $an -and $info -and $info.Status -eq 'an')) {
+                    $seit = ''
+                    if ($info -and $info.Seit) { try { $seit = ' seit ' + ([datetime]::Parse([string]$info.Seit)).ToString('HH:mm') } catch { } }
+                    $g = ''
+                    if ($null -ne $geraete) { $g = $(if ($geraete -eq 1) { ' - 1 Ger' + [char]0x00E4 + 't' } else { " - $geraete Ger" + [char]0x00E4 + 'te' }) }
+                    $sbHotspot.Text = "Hotspot an$seit$g"
+                    $sbHotspot.ForeColor = $gruen
+                    $sbHotspot.ToolTipText = ("WLAN-Name: {0}`r`nPasswort: {1}`r`n{2}" -f $info.Ssid, $info.Passwort, $start)
+                } elseif (-not (Test-HotspotBeimStart)) {
+                    $sbHotspot.Text = 'Hotspot aus'
+                    $sbHotspot.ForeColor = $grau
+                    $sbHotspot.ToolTipText = ('Automatischer Hotspot ist in den Einstellungen abgeschaltet.' + "`r`n" + $start)
+                } elseif ($info -and $info.Status -eq 'fehler') {
+                    $naechster = $script:LetzterHotspot.AddMinutes(10).ToString('HH:mm')
+                    $sbHotspot.Text = "Hotspot aus (Versuch $naechster)"
+                    $sbHotspot.ForeColor = [System.Drawing.Color]::DarkRed
+                    $sbHotspot.ToolTipText = ("Fehler: {0}`r`n{1}" -f $info.Fehler, $start)
+                } else {
+                    $sbHotspot.Text = 'Hotspot startet ...'
+                    $sbHotspot.ForeColor = [System.Drawing.Color]::DarkOrange
+                    $sbHotspot.ToolTipText = $start
+                }
+                if ($btText) { $sbHotspot.ToolTipText += "`r`n" + $btTipp }
             }
 
             # --- Excel-Datei
@@ -2648,11 +2691,11 @@ function Start-App([string]$Modus) {
                 $sbExcel.ToolTipText = 'Rechtsklick auf das Uhr-Symbol -> Einstellungen -> Excel-Datei ausw' + [char]0x00E4 + 'hlen.'
             } elseif (-not $es) {
                 $sbExcel.Text = 'Excel: -'
-                $sbExcel.ForeColor = [System.Drawing.SystemColors]::GrayText
+                $sbExcel.ForeColor = $grau
                 $sbExcel.ToolTipText = 'Noch nicht in die Excel-Datei geschrieben.'
             } elseif ($es.Status -eq 'ok') {
                 $sbExcel.Text = 'Excel: ok'
-                $sbExcel.ForeColor = [System.Drawing.Color]::DarkGreen
+                $sbExcel.ForeColor = $gruen
                 $sbExcel.ToolTipText = ('Zuletzt erfolgreich geschrieben: ' + ([datetime]::Parse([string]$es.Geprueft)).ToString('dd.MM. HH:mm') + "`r`n" + (Get-DateiFuerJahr (Get-Date).Year))
             } else {
                 $seitE = ''
@@ -2662,27 +2705,43 @@ function Start-App([string]$Modus) {
                 $sbExcel.ToolTipText = ("Grund: {0}`r`nDeine Zeiten sind gespeichert und werden nachgetragen.`r`nLetzter Versuch: {1}" -f $es.Grund, ([datetime]::Parse([string]$es.Geprueft)).ToString('HH:mm'))
             }
 
-            # --- Handy
+            # --- Handy: letzter Kontakt ueber WLAN (dieser Prozess) oder Bluetooth (Hintergrundprozess)
+            $kontakt = $script:HandyKontakt; $weg = 'WLAN'
+            if ($btKontakt -and (-not $kontakt -or $btKontakt -gt $kontakt)) { $kontakt = $btKontakt; $weg = 'Bluetooth' }
+            $uebernommen = $script:HandyUebernommen
+            if ($btK -and $btK.Uebernommen) {
+                try {
+                    $btU = [datetime]::Parse([string]$btK.Uebernommen)
+                    if ($btU.Date -eq (Get-Date).Date -and (-not $uebernommen -or $weg -eq 'Bluetooth')) {
+                        $uebernommen = ('{0} Tag(e) ' + [char]0x00FC + 'bernommen {1}') -f [int]$btK.UebernommenTage, $btU.ToString('HH:mm')
+                    }
+                } catch { }
+            }
             $feS = Get-FensterEinst
             if ($feS.HandyCode -notmatch '^\d{6}$') {
                 $sbHandy.Text = 'Handy: nicht gekoppelt'
-                $sbHandy.ForeColor = [System.Drawing.SystemColors]::GrayText
+                $sbHandy.ForeColor = $grau
             } elseif ($script:AutoCodeFalsch) {
                 $sbHandy.Text = 'Handy: Code passt nicht'
                 $sbHandy.ForeColor = [System.Drawing.Color]::DarkRed
+            } elseif (-not $kontakt) {
+                $sbHandy.Text = 'Handy: noch kein Abgleich'
+                $sbHandy.ForeColor = $grau
             } else {
-                $txt = 'Handy: nicht verbunden'
-                $farbe = [System.Drawing.SystemColors]::GrayText
-                if ($script:HandyKontakt) {
-                    if (((Get-Date) - $script:HandyKontakt).TotalSeconds -lt 45) { $txt = 'Handy: verbunden'; $farbe = [System.Drawing.Color]::DarkGreen }
-                    else { $txt = 'Handy: zuletzt ' + $script:HandyKontakt.ToString('HH:mm') }
+                $grenze = if ($weg -eq 'Bluetooth') { 150 } else { 45 }
+                $tag = if ($kontakt.Date -eq (Get-Date).Date) { $kontakt.ToString('HH:mm') } else { $kontakt.ToString('dd.MM. HH:mm') }
+                if (((Get-Date) - $kontakt).TotalSeconds -lt $grenze) {
+                    $sbHandy.Text = "Handy: abgeglichen $tag"
+                    $sbHandy.ForeColor = $gruen
+                } else {
+                    $sbHandy.Text = "Handy: zuletzt $tag"
+                    $sbHandy.ForeColor = $grau
                 }
-                $sbHandy.Text = $txt
-                $sbHandy.ForeColor = $farbe
             }
             $sbHandy.ToolTipText = 'Die Zeiten werden automatisch abgeholt, solange die App auf dem Handy offen ist.' +
-                $(if ($script:HandyUebernommen) { "`r`nZuletzt: " + $script:HandyUebernommen } else { '' }) +
-                $(if (Test-BluetoothUebertragung) { "`r`nBluetooth: " + (Get-BtStatusText) } else { '' })
+                $(if ($kontakt) { "`r`nLetzter Abgleich: " + $kontakt.ToString('dd.MM. HH:mm') + ' per ' + $weg } else { '' }) +
+                $(if ($uebernommen) { "`r`nZuletzt: " + $uebernommen } else { '' }) +
+                $(if (Test-BluetoothUebertragung) { "`r`n" + $btTipp } else { '' })
         }
 
         $f.Controls.AddRange($elemente.ToArray())
