@@ -31,7 +31,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Kommen', 'Beginn', 'Herunterfahren', 'Sync', 'Hotspot', 'HotspotAus', 'Update', 'Einrichten', 'BluetoothHolen', 'BluetoothTest')]
+    [ValidateSet('Kommen', 'Beginn', 'Herunterfahren', 'Sync', 'Hotspot', 'HotspotAus', 'Update', 'Einrichten', 'BluetoothHolen', 'BluetoothJetzt', 'BluetoothTest')]
     [string]$Aktion = 'Sync'
 )
 
@@ -53,6 +53,7 @@ $HandyPort    = 8765
 $HotspotDatei = Join-Path $DatenOrdner 'hotspot.json'
 $BtStatusDatei = Join-Path $DatenOrdner 'bluetooth-status.json'   # letzte Bluetooth-Meldung (damit nicht alle 60 s dasselbe im Protokoll steht)
 $BtKontaktDatei = Join-Path $DatenOrdner 'bluetooth-kontakt.json'
+$BtErgebnisDatei = Join-Path $DatenOrdner 'bluetooth-ergebnis.json'
 $ExcelStatusDatei = Join-Path $DatenOrdner 'excel-status.json'          # ob die Excel-Datei zuletzt beschreibbar war
 $UpdateStatusDatei = Join-Path $DatenOrdner 'update-status.json'        # Ergebnis der letzten Update-Pruefung
 $UpdateRepo = 'maxumeter/stundennachweis-updates'                      # oeffentlich, nur fertige Dateien - kein Token noetig
@@ -1283,6 +1284,17 @@ function Set-BtKontakt([int]$Tage) {
     try { ($o | ConvertTo-Json) | Set-Content -LiteralPath $BtKontaktDatei -Encoding UTF8 } catch { }
 }
 
+function Set-BtErgebnis([string]$Ergebnis, [string]$Text, $Tage) {
+    # Ergebnis jeder Bluetooth-Abholung - das Fenster "Vom Handy uebernehmen" wartet darauf.
+    $o = [ordered]@{ Zeit = (Get-Date).ToString('s'); Ergebnis = $Ergebnis; Text = $Text; Tage = @($Tage) }
+    try { ($o | ConvertTo-Json) | Set-Content -LiteralPath $BtErgebnisDatei -Encoding UTF8 } catch { }
+}
+
+function Get-BtErgebnis {
+    try { if (Test-Path -LiteralPath $BtErgebnisDatei) { return Get-Content -LiteralPath $BtErgebnisDatei -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { }
+    return $null
+}
+
 function Get-BtKontakt {
     try { if (Test-Path -LiteralPath $BtKontaktDatei) { return Get-Content -LiteralPath $BtKontaktDatei -Raw -Encoding UTF8 | ConvertFrom-Json } } catch { }
     return $null
@@ -1353,33 +1365,43 @@ function Get-BtDienste($Bericht) {
     return $dienste
 }
 
-function Invoke-BluetoothHolen {
+function Invoke-BluetoothHolen([int]$WartenMs = 0) {
     # Holt die Daten vom gekoppelten Handy per Bluetooth (RFCOMM). Laeuft als eigener Hintergrundprozess.
+    # Automatisch (alle 60 s): $WartenMs = 0 - laeuft schon eine Abfrage, wird nichts getan.
+    # Von Hand ("Uebernehmen"): wartet auf eine laufende Abfrage und schreibt immer ein Ergebnis.
     $code = (Get-FensterEinst).HandyCode
     if ($code -notmatch '^\d{6}$') {
-        Write-BtStatus 'Erst einmal per WLAN/Hotspot verbinden - dann kennt der PC den Code und kann auch per Bluetooth abholen.'
+        $t = 'Code fehlt: In der App steht der 6-stellige Code - am PC unter "Vom Handy uebernehmen" eintragen.'
+        Write-BtStatus $t; Set-BtErgebnis 'fehler' $t @()
         return
     }
     $m = New-Object System.Threading.Mutex($false, 'Local\StundennachweisBluetooth')
     $hat = $false
-    try { $hat = $m.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $hat = $true }
-    if (-not $hat) { return }
+    try { $hat = $m.WaitOne($WartenMs) } catch [System.Threading.AbandonedMutexException] { $hat = $true }
+    if (-not $hat) {
+        if ($WartenMs -gt 0) { Set-BtErgebnis 'fehler' 'Eine andere Bluetooth-Abfrage laeuft noch - bitte gleich noch einmal versuchen.' @() }
+        return
+    }
     try {
         Import-BtTypen
         $dienste = @(Get-BtDienste)
         if ($dienste.Count -eq 0) {
             $grund = if ($script:BtSuchFehler) { ' (' + $script:BtSuchFehler + ')' } else { '' }
             Write-BtStatus ('Kein gekoppeltes Handy mit der App gefunden' + $grund + '. App im Vordergrund offen lassen, Bluetooth am Handy an. Details: Rechtsklick auf das Uhr-Symbol - "Bluetooth testen".')
+            Set-BtErgebnis 'nichtgefunden' ('Kein gekoppeltes Handy mit offener App gefunden' + $grund + '.') @()
             return
         }
-        $verbunden = $false
         $letzterFehler = ''
         foreach ($svc in $dienste) {
             try {
                 $antwort = Invoke-BtAnfrage $svc ('DATEN ' + $code)
                 if (-not $antwort) { continue }
                 $daten = $antwort | ConvertFrom-Json
-                if ($daten.PSObject.Properties['fehler']) { Write-BtStatus 'Der Code passt nicht zur App. In der App unter Einstellungen den 6-stelligen Code pruefen.'; return }
+                if ($daten.PSObject.Properties['fehler']) {
+                    Write-BtStatus 'Der Code passt nicht zur App. In der App unter Einstellungen den 6-stelligen Code pruefen.'
+                    Set-BtErgebnis 'code' 'Der Code passt nicht zur App.' @()
+                    return
+                }
                 $neu = @(Import-HandyDaten $daten)
                 $tageTeil = if ($neu.Count -gt 0) { $neu -join ',' } else { '-' }
                 $projTeil = '-'
@@ -1388,9 +1410,9 @@ function Invoke-BluetoothHolen {
                     if ($pj -and $pj -ne '[]') { $projTeil = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($pj)) }
                 } catch { }
                 [void](Invoke-BtAnfrage $svc ('BESTAETIGEN ' + $code + ' ' + $tageTeil + ' ' + $projTeil))
-                $verbunden = $true
                 Write-BtStatus 'verbunden - Abgleich laeuft automatisch.'
                 Set-BtKontakt $neu.Count
+                Set-BtErgebnis 'ok' '' $neu
                 if ($neu.Count -gt 0) {
                     Write-Protokoll ('Per Bluetooth uebernommen: ' + ($neu -join ', '))
                     Start-Hintergrundsync
@@ -1400,11 +1422,11 @@ function Invoke-BluetoothHolen {
                 $letzterFehler = Get-InnersterFehler $_
             }
         }
-        if (-not $verbunden) {
-            Write-BtStatus ('Handy gefunden, aber keine Verbindung: ' + $letzterFehler)
-        }
+        Write-BtStatus ('Handy gefunden, aber keine Verbindung: ' + $letzterFehler)
+        Set-BtErgebnis 'fehler' ('Handy gefunden, aber keine Verbindung: ' + $letzterFehler) @()
     } catch {
-        Write-BtStatus (Get-InnersterFehler $_)
+        $t = Get-InnersterFehler $_
+        Write-BtStatus $t; Set-BtErgebnis 'fehler' $t @()
     } finally {
         if ($hat) { $m.ReleaseMutex() }
         $m.Dispose()
@@ -2798,7 +2820,7 @@ function Start-App([string]$Modus) {
         $hf.MaximizeBox = $false; $hf.MinimizeBox = $true
         $hf.StartPosition = 'CenterScreen'
         $hf.Font = New-Object System.Drawing.Font('Segoe UI', 10)
-        $hf.ClientSize = New-Object System.Drawing.Size(470, 392)
+        $hf.ClientSize = New-Object System.Drawing.Size(470, 416)
         $hf.Icon = $symbol
         $hf.TopMost = $true
 
@@ -2882,16 +2904,125 @@ function Start-App([string]$Modus) {
 
         $hStatus = New-Object System.Windows.Forms.Label
         $hStatus.Location = New-Object System.Drawing.Point(12, 286)
-        $hStatus.Size = New-Object System.Drawing.Size(446, 96)
+        $hStatus.Size = New-Object System.Drawing.Size(446, 120)
 
-        $hf.Controls.AddRange(@($hInfo, $hHotspotTitel, $hAn, $hAus, $hEinst, $hHotspot, $hCodeL, $hCode, $hCodeSpeichern, $hIpL, $hIp, $hHol, $hZu, $hHotspotAus, $hStatus))
-        # Hoehe des Hinweistexts an den Text anpassen und alles darunter entsprechend verschieben
-        $noetig = $hInfo.GetPreferredSize((New-Object System.Drawing.Size($hInfo.Width, 0))).Height + 6
-        $verschiebung = $noetig - $hInfo.Height
-        $hInfo.Height = $noetig
-        foreach ($c in $hf.Controls) { if ($c -ne $hInfo) { $c.Top += $verschiebung } }
-        $hf.ClientSize = New-Object System.Drawing.Size($hf.ClientSize.Width, ($hf.ClientSize.Height + $verschiebung))
+        $hBtTest = New-Object System.Windows.Forms.Button
+        $hBtTest.Text = 'Bluetooth testen ...'
+        $hBtTest.Location = New-Object System.Drawing.Point(120, 79)
+        $hBtTest.Size = New-Object System.Drawing.Size(206, 30)
+        $hBtTest.Visible = $false
+
+        $hf.Controls.AddRange(@($hInfo, $hHotspotTitel, $hAn, $hAus, $hBtTest, $hEinst, $hHotspot, $hCodeL, $hCode, $hCodeSpeichern, $hIpL, $hIp, $hHol, $hZu, $hHotspotAus, $hStatus))
+        # Ausgangslage merken: Der Hinweistext oben aendert sich je nach Verbindung (WLAN/Bluetooth),
+        # alles darunter wird dann passend verschoben.
+        foreach ($c in $hf.Controls) { $c.Tag = $c.Top }
+        $hInfoBasis = $hInfo.Height
+        $hHoeheBasis = $hf.ClientSize.Height
+        $hLayout = {
+            $noetig = $hInfo.GetPreferredSize((New-Object System.Drawing.Size($hInfo.Width, 0))).Height + 6
+            $versch = $noetig - $hInfoBasis
+            $hInfo.Height = $noetig
+            foreach ($c in $hf.Controls) { if ($c -ne $hInfo) { $c.Top = [int]$c.Tag + $versch } }
+            $hf.ClientSize = New-Object System.Drawing.Size($hf.ClientSize.Width, ($hHoeheBasis + $versch))
+        }
+        & $hLayout
         $hf.AcceptButton = $hHol
+
+        # Fensterinhalt passend zur eingestellten Verbindung (Nur WLAN / Nur Bluetooth / beides)
+        $hModus = {
+            $verbH = Get-Verbindung
+            $gUe = [char]0x00DC
+            $nurErst = "`r`nNur beim ersten Mal: Code aus der App eintragen und `"${gUe}bernehmen`" klicken."
+            if ($verbH -eq 'BT') {
+                $hInfo.Text = "Die ${gUe}bertragung l${ae}uft automatisch per Bluetooth, sobald die App auf dem Handy offen ist " +
+                              "(Handy und PC einmal in Windows gekoppelt)." + $nurErst
+                $hHotspotTitel.Text = 'Bluetooth:'
+                $hAn.Visible = $false; $hAus.Visible = $false; $hHotspotAus.Visible = $false
+                $hBtTest.Visible = $true
+                $hIpL.Visible = $false; $hIp.Visible = $false
+                $btK = Get-BtKontakt
+                $kText = ''
+                if ($btK -and $btK.Zeit) { try { $kText = 'Zuletzt abgeglichen: ' + ([datetime]::Parse([string]$btK.Zeit)).ToString('dd.MM. HH:mm') } catch { } }
+                $st = Get-BtStatusText
+                if ($st -like 'verbunden*' -and $kText) {
+                    $hHotspot.ForeColor = [System.Drawing.Color]::DarkGreen
+                    $hHotspot.Text = 'Bluetooth ist bereit. ' + $kText
+                } else {
+                    $hHotspot.ForeColor = [System.Drawing.SystemColors]::GrayText
+                    $hHotspot.Text = $(if ($kText) { $kText + "`r`n" } else { '' }) + 'Letzte Meldung: ' + $st
+                }
+            } else {
+                $wie = if ($verbH -eq 'WLAN') { 'mit dem Hotspot des PCs (oder demselben WLAN) verbunden ist' } else { 'mit dem Hotspot des PCs (oder demselben WLAN) verbunden ist - oder per Bluetooth' }
+                $hInfo.Text = "Die ${gUe}bertragung l${ae}uft automatisch, sobald die App auf dem Handy offen ist und das Handy $wie." + $nurErst
+                $hHotspotTitel.Text = 'Hotspot am PC:'
+                $hAn.Visible = $true; $hAus.Visible = $true
+                $hBtTest.Visible = $false
+                $hIpL.Visible = $true; $hIp.Visible = $true
+            }
+            & $hLayout
+        }
+
+        # Abholung per Bluetooth laeuft im Hintergrund - der Timer wartet auf das Ergebnis
+        $hBtTimer = New-Object System.Windows.Forms.Timer
+        $hBtTimer.Interval = 1000
+        $hStarteBt = {
+            param([string]$Vorher)
+            $script:HBtStart = Get-Date
+            Start-Hintergrund 'BluetoothJetzt'
+            $script:HBtVorher = $Vorher
+            $hStatus.ForeColor = [System.Drawing.SystemColors]::ControlText
+            $hStatus.Text = $Vorher + 'Verbinde per Bluetooth mit dem Handy ...'
+            $hHol.Enabled = $false
+            $hBtTimer.Start()
+        }
+        $hBtTimer.Add_Tick({
+            $sek = [int]((Get-Date) - $script:HBtStart).TotalSeconds
+            $erg = Get-BtErgebnis
+            $neuErg = $false
+            if ($erg -and $erg.Zeit) { try { $neuErg = ([datetime]::Parse([string]$erg.Zeit) -ge $script:HBtStart.AddSeconds(-1)) } catch { } }
+            if (-not $neuErg) {
+                if ($sek -lt 100) { $hStatus.Text = $script:HBtVorher + "Verbinde per Bluetooth mit dem Handy ... ($sek s)"; return }
+                $hBtTimer.Stop(); $hHol.Enabled = $true
+                $hStatus.ForeColor = [System.Drawing.Color]::DarkRed
+                $hStatus.Text = "Keine Antwort per Bluetooth.`r`n- Ist die App auf dem Handy offen (im Vordergrund)?`r`n- Details: Button `"Bluetooth testen ...`""
+                return
+            }
+            $hBtTimer.Stop(); $hHol.Enabled = $true
+            $tageB = @($erg.Tage | Where-Object { $_ })
+            switch ([string]$erg.Ergebnis) {
+                'ok' {
+                    $script:AutoCodeFalsch = $false
+                    $script:HandyKontakt = Get-Date
+                    & $aktualisiere
+                    & $zeigeStatus
+                    $hStatus.ForeColor = [System.Drawing.Color]::DarkGreen
+                    if ($tageB.Count -eq 0) {
+                        $hStatus.Text = 'Fertig (Bluetooth) - auf dem Handy waren keine neuen Tage.'
+                    } else {
+                        $script:HandyUebernommen = ('{0} Tag(e) ' + [char]0x00FC + 'bernommen {1}') -f $tageB.Count, (Get-Date).ToString('HH:mm')
+                        $hStatus.Text = ("Fertig (Bluetooth) - " + $tageB.Count + " Tag(e) ${ue}bernommen:`r`n" + (Format-HandyTage $tageB)) + "`r`nSie werden jetzt in die Excel-Datei eingetragen." + "`r`nAb jetzt passiert das automatisch, sobald die App offen ist."
+                    }
+                    & $hModus
+                }
+                'code' {
+                    $hStatus.ForeColor = [System.Drawing.Color]::DarkRed
+                    $hStatus.Text = 'Der Code stimmt nicht. Bitte den Code aus der App pr' + [char]0x00FC + 'fen.'
+                }
+                'nichtgefunden' {
+                    $hStatus.ForeColor = [System.Drawing.Color]::DarkRed
+                    $hStatus.Text = "Handy per Bluetooth nicht gefunden.`r`n- Ist die App auf dem Handy offen (im Vordergrund)?`r`n- Ist Bluetooth am Handy an und das Handy mit dem PC gekoppelt?`r`n- Details: Button `"Bluetooth testen ...`""
+                }
+                default {
+                    $hStatus.ForeColor = [System.Drawing.Color]::DarkRed
+                    $hStatus.Text = "Per Bluetooth hat es nicht geklappt:`r`n" + [string]$erg.Text + "`r`nIst die App auf dem Handy offen (im Vordergrund)?"
+                }
+            }
+        })
+        $hBtTest.Add_Click({
+            Start-Hintergrund 'BluetoothTest'
+            $hStatus.ForeColor = [System.Drawing.SystemColors]::ControlText
+            $hStatus.Text = 'Bluetooth-Test l' + [char]0x00E4 + 'uft (bis zu 1 Minute). App auf dem Handy offen lassen - das Ergebnis ' + [char]0x00F6 + 'ffnet sich im Editor.'
+        })
 
         $hAn.Add_Click({
             $hHotspot.ForeColor = [System.Drawing.SystemColors]::GrayText
@@ -2913,7 +3044,10 @@ function Start-App([string]$Modus) {
             try { Stop-PcHotspot; $hHotspot.ForeColor = [System.Drawing.SystemColors]::GrayText; $hHotspot.Text = 'Hotspot ist aus.'; $hHotspotAus.Visible = $false }
             catch { $hHotspot.ForeColor = [System.Drawing.Color]::DarkRed; $hHotspot.Text = "Ausschalten hat nicht geklappt: $($_.Exception.Message)" }
         })
-        $hEinst.Add_Click({ try { Start-Process 'ms-settings:network-mobilehotspot' } catch { } })
+        $hEinst.Add_Click({
+            $ziel = if ((Get-Verbindung) -eq 'BT') { 'ms-settings:bluetooth' } else { 'ms-settings:network-mobilehotspot' }
+            try { Start-Process $ziel } catch { }
+        })
 
         $hHol.Add_Click({
             $code = $hCode.Text.Trim()
@@ -2922,16 +3056,25 @@ function Start-App([string]$Modus) {
                 $hStatus.Text = 'Bitte den 6-stelligen Code aus der App eintragen (steht unter "' + [char]0x00DC + 'bertragen").'
                 $hCode.Focus(); return
             }
+            # Code merken - die Bluetooth-Abholung im Hintergrund liest ihn aus den Einstellungen
+            $feH = Get-FensterEinst
+            if ($feH.HandyCode -ne $code) { $feH.HandyCode = $code; Save-FensterEinst $feH }
+            $verbH = Get-Verbindung
+            if ($verbH -eq 'BT') { & $hStarteBt ''; return }
             $hStatus.ForeColor = [System.Drawing.SystemColors]::ControlText
-            $hStatus.Text = 'Suche das Handy ...'
+            $hStatus.Text = 'Suche das Handy im WLAN ...'
             $hHol.Enabled = $false
             [System.Windows.Forms.Application]::DoEvents()
             try {
-                $feH = Get-FensterEinst
                 $ip = Find-HandyAdresse @($hIp.Text, $feH.HandyIp)
+                if (-not $ip -and $verbH -ne 'WLAN') {
+                    # WLAN und Bluetooth eingestellt: im WLAN nicht gefunden - jetzt per Bluetooth
+                    & $hStarteBt ("Im WLAN nicht gefunden.`r`n")
+                    return
+                }
                 if (-not $ip) {
                     $hStatus.ForeColor = [System.Drawing.Color]::DarkRed
-                    $hStatus.Text = "Handy nicht gefunden.`r`n- Ist in der App 'Uebertragen' offen?`r`n- Sind Handy und PC im selben Netz / Hotspot?`r`n- Notfalls die Adresse aus der App oben eintragen."
+                    $hStatus.Text = "Handy im WLAN nicht gefunden.`r`n- Ist die App auf dem Handy offen?`r`n- Sind Handy und PC im selben Netz / Hotspot?`r`n- Notfalls die Adresse aus der App oben eintragen."
                     return
                 }
                 $hStatus.Text = "Handy gefunden ($ip). Hole die Daten ..."
@@ -2965,7 +3108,7 @@ function Start-App([string]$Modus) {
                 $hStatus.Text = "Fehler: $($_.Exception.Message)"
                 Write-Protokoll "Handy-Uebernahme: $($_.Exception.Message)"
             } finally {
-                $hHol.Enabled = $true
+                if (-not $hBtTimer.Enabled) { $hHol.Enabled = $true }
             }
         })
         $hZu.Add_Click({ $hf.Hide() })
@@ -2975,9 +3118,10 @@ function Start-App([string]$Modus) {
         $zeigeHandy = {
             $feH = Get-FensterEinst
             if (-not $hCode.Text) { $hCode.Text = $feH.HandyCode }
-            $hStatus.Text = ''
+            if (-not $hBtTimer.Enabled) { $hStatus.Text = '' }
+            & $hModus
             $hsInfo = Get-HotspotInfo
-            if ($hsInfo -and $hsInfo.Ssid -and $hsInfo.Status -ne 'fehler') {
+            if ((Get-Verbindung) -ne 'BT' -and $hsInfo -and $hsInfo.Ssid -and $hsInfo.Status -ne 'fehler') {
                 $hHotspot.ForeColor = [System.Drawing.Color]::DarkGreen
                 $hHotspot.Text = "Hotspot ist an.  WLAN-Name: $($hsInfo.Ssid)`r`nPasswort: $($hsInfo.Passwort)   - mit dem Handy verbinden."
             }
@@ -3435,6 +3579,7 @@ try {
     if ($Aktion -eq 'Update') { [void](Invoke-Update); return }
     if ($Aktion -eq 'BluetoothHolen') { Invoke-BluetoothHolen; return }
     if ($Aktion -eq 'BluetoothTest') { Invoke-BluetoothTest; return }
+    if ($Aktion -eq 'BluetoothJetzt') { Invoke-BluetoothHolen 45000; return }
     if ($Aktion -eq 'Einrichten') { Invoke-Einrichtung; return }
     if ($Aktion -eq 'HotspotAus') {
         try { Stop-PcHotspot; Remove-Item -LiteralPath $HotspotDatei -ErrorAction SilentlyContinue; Write-Protokoll 'PC-Hotspot ausgeschaltet.' }
