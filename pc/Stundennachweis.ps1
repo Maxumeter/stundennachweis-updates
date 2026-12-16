@@ -473,6 +473,12 @@ function ConvertTo-Anteil([string]$Text) {
     throw "Ungueltiger Anteil '$Text' (z. B. 2:30, 2,5 oder 40%)."
 }
 
+function Clear-ProjekteAnHandy {
+    # Das Handy hat die Projektliste beim Bestaetigen bekommen - die Excel-Projekte sind zugestellt.
+    # Loescht man sie danach in der App, bleiben sie geloescht.
+    $fe = Get-FensterEinst
+    if (@($fe.ProjekteAnHandy).Count -gt 0) { $fe.ProjekteAnHandy = @(); Save-FensterEinst $fe }
+}
 function Get-BuchbareProjekte {
     # Projekte, auf die Stunden verteilt werden duerfen: ohne die Projekte aus der Excel-Datei,
     # die noch nicht beim Handy angekommen sind (ueber die Verteilung entscheidet das Handy).
@@ -972,7 +978,17 @@ function Import-HandyDaten($Antwort) {
             $liste += [ordered]@{ Nummer = [string]$pcP[0].Nummer; Bezeichnung = [string]$pcP[0].Bezeichnung; Anteil = [string]$pcP[0].Anteil }
             $offen += $key
         }
-        if (@($fe.ProjekteAnHandy).Count -ne $offen.Count) { $fe.ProjekteAnHandy = $offen; Save-FensterEinst $fe }
+        # Am PC bekannte Projekte, die das Handy nicht mehr hat (und die nicht gerade unterwegs sind),
+        # wurden in der App geloescht: merken, damit der Excel-Import sie nicht wieder hinzufuegt.
+        $entfernt = New-Object System.Collections.Generic.List[string]
+        foreach ($k in @($fe.ProjekteEntfernt)) { if (-not $amHandy.ContainsKey($k) -and -not $entfernt.Contains($k)) { $entfernt.Add($k) } }
+        foreach ($p in @($fe.Projekte)) {
+            $k = ([string]$p.Nummer).ToUpper()
+            if ($k -and -not $amHandy.ContainsKey($k) -and $offen -notcontains $k -and -not $entfernt.Contains($k)) { $entfernt.Add($k) }
+        }
+        while ($entfernt.Count -gt 300) { $entfernt.RemoveAt(0) }
+        $merkGeaendert = (@($fe.ProjekteAnHandy).Count -ne $offen.Count) -or ((@($fe.ProjekteEntfernt) -join ',') -ne ($entfernt -join ','))
+        if ($merkGeaendert) { $fe.ProjekteAnHandy = $offen; $fe.ProjekteEntfernt = @($entfernt); Save-FensterEinst $fe }
         if ($liste.Count -gt 0) {
             $alt = Get-ProjektSignatur @($fe.Projekte | ForEach-Object { [pscustomobject]$_ })
             $neuSig = Get-ProjektSignatur @($liste | ForEach-Object { [pscustomobject]$_ })
@@ -1084,6 +1100,7 @@ function Invoke-HandyAbholung([string]$Ip, [string]$Code) {
     # damit schon in der Excel-Datei vorhandene Auftragsnummern auch in der App ankommen.
     $pfadBest = '/bestaetigen?code=' + $Code + '&tage=' + ($neu -join ',') + '&projekte=' + [uri]::EscapeDataString((Get-ProjekteJson))
     [void](Invoke-HandyAnfrage $Ip $pfadBest)
+    Clear-ProjekteAnHandy
     $fe = Get-FensterEinst; $fe.HandyCode = $Code; $fe.HandyIp = $Ip; Save-FensterEinst $fe
     return $neu
 }
@@ -1429,6 +1446,7 @@ function Invoke-BluetoothHolen([int]$WartenMs = 0) {
                     if ($pj -and $pj -ne '[]') { $projTeil = [Convert]::ToBase64String([System.Text.Encoding]::UTF8.GetBytes($pj)) }
                 } catch { }
                 [void](Invoke-BtAnfrage $svc ('BESTAETIGEN ' + $code + ' ' + $tageTeil + ' ' + $projTeil))
+                Clear-ProjekteAnHandy
                 Write-BtStatus 'verbunden - Abgleich laeuft automatisch.'
                 Set-BtKontakt $neu.Count
                 Set-BtErgebnis 'ok' '' $neu
@@ -1572,7 +1590,7 @@ function Stop-PcHotspot {
 
 function Get-FensterEinst {
     # Gemerkte Angaben aus dem Fenster: Haken, Personalnummer, Name
-    $e = @{ AutomatischSchliessen = $false; Personalnummer = ''; Name = ''; Projekte = @(); DetailsOffen = $false; HandyCode = ''; HandyIp = ''; ExcelDatei = ''; AutoUpdate = $true; Optionen = @{}; ProjekteAnHandy = @() }
+    $e = @{ AutomatischSchliessen = $false; Personalnummer = ''; Name = ''; Projekte = @(); DetailsOffen = $false; HandyCode = ''; HandyIp = ''; ExcelDatei = ''; AutoUpdate = $true; Optionen = @{}; ProjekteAnHandy = @(); ProjekteEntfernt = @() }
     try {
         if (Test-Path -LiteralPath $FensterDatei) {
             $o = Get-Content -LiteralPath $FensterDatei -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -1585,6 +1603,7 @@ function Get-FensterEinst {
             if ($o.ExcelDatei) { $e.ExcelDatei = [string]$o.ExcelDatei }
             if ($null -ne $o.AutoUpdate) { $e.AutoUpdate = [bool]$o.AutoUpdate }
             if ($o.Optionen) { foreach ($pp in $o.Optionen.PSObject.Properties) { $e.Optionen[$pp.Name] = $pp.Value } }
+            if ($o.PSObject.Properties['ProjekteEntfernt']) { $e.ProjekteEntfernt = @($o.ProjekteEntfernt | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim().ToUpper() }) }
             if ($o.PSObject.Properties['ProjekteAnHandy']) { $e.ProjekteAnHandy = @($o.ProjekteAnHandy | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim().ToUpper() }) }
             if ($o.PSObject.Properties['Projekte']) {
                 $e.Projekte = @($o.Projekte | Where-Object { $_ -and ([string]$_.Nummer).Trim() } | ForEach-Object {
@@ -1677,8 +1696,10 @@ function Import-ExcelProjekte($Mappe) {
     foreach ($p in $liste) { $vorhanden[([string]$p.Nummer).ToUpper()] = $p }
     $neu = @()
     $geaendert = $false
+    $entfernt = @($fe.ProjekteEntfernt)
     foreach ($e in $excel) {
         $key = $e.Nummer.ToUpper()
+        if ($entfernt -contains $key) { continue }   # in der App bewusst geloescht - nicht wieder aus Excel holen
         if ($vorhanden.ContainsKey($key)) {
             if (-not $vorhanden[$key].Bezeichnung -and $e.Bezeichnung) { $vorhanden[$key].Bezeichnung = $e.Bezeichnung; $geaendert = $true }
             continue
