@@ -31,7 +31,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Kommen', 'Beginn', 'Herunterfahren', 'Sync', 'Hotspot', 'HotspotAus', 'Update', 'Einrichten', 'BluetoothHolen')]
+    [ValidateSet('Kommen', 'Beginn', 'Herunterfahren', 'Sync', 'Hotspot', 'HotspotAus', 'Update', 'Einrichten', 'BluetoothHolen', 'BluetoothTest')]
     [string]$Aktion = 'Sync'
 )
 
@@ -1117,29 +1117,78 @@ function Get-Verbindung {
 function Test-WlanUebertragung { return (Get-Verbindung) -ne 'BT' }
 function Test-BluetoothUebertragung { return (Get-Verbindung) -ne 'WLAN' }
 
+function Get-InnersterFehler($Fehler) {
+    # Windows verpackt Bluetooth-Fehler mehrfach ("One or more errors occurred.") - die eigentliche Ursache steckt innen.
+    $e = $Fehler
+    if ($e -is [System.Management.Automation.ErrorRecord]) { $e = $e.Exception }
+    while ($e -and $e.InnerException) { $e = $e.InnerException }
+    if (-not $e) { return 'unbekannter Fehler' }
+    $txt = ([string]$e.Message).Trim() -replace '\s+', ' '
+    try { $txt += (' (0x{0:X8})' -f [int]$e.HResult) } catch { }
+    return $txt
+}
+
+function Invoke-BtWarten($Operation, [Type]$Ergebnis, [int]$Ms = 15000) {
+    # Wie Invoke-WinRtWarten, aber streng: Zeitueberschreitung und Fehler werden als Fehler gemeldet.
+    Add-Type -AssemblyName System.Runtime.WindowsRuntime
+    if (-not $script:AsTaskOp) {
+        $alle = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 }
+        $script:AsTaskOp = $alle | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
+        $script:AsTaskAkt = $alle | Where-Object { $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncAction' } | Select-Object -First 1
+    }
+    if ($Ergebnis) { $task = $script:AsTaskOp.MakeGenericMethod($Ergebnis).Invoke($null, @($Operation)) }
+    else { $task = $script:AsTaskAkt.Invoke($null, @($Operation)) }
+    if (-not $task.Wait($Ms)) { throw ('Zeitueberschreitung nach {0} s' -f [int]($Ms / 1000)) }
+    if ($Ergebnis) { return $task.Result }
+}
+
+function Connect-BtSocket($Service) {
+    # Baut die RFCOMM-Verbindung zum Handy auf. Erst normal, dann mit Verschluesselung ohne
+    # Anmeldung (manche Handys/PCs verlangen das bei "unsicheren" Diensten).
+    try { [void](Invoke-BtWarten ($Service.RequestAccessAsync()) ([Windows.Devices.Enumeration.DeviceAccessStatus]) 10000) } catch { }
+    $fehler = New-Object System.Collections.Generic.List[string]
+    foreach ($stufe in 1, 2) {
+        $sock = New-Object Windows.Networking.Sockets.StreamSocket
+        try {
+            if ($stufe -eq 1) { $op = $sock.ConnectAsync($Service.ConnectionHostName, $Service.ConnectionServiceName) }
+            else { $op = $sock.ConnectAsync($Service.ConnectionHostName, $Service.ConnectionServiceName, [Windows.Networking.Sockets.SocketProtectionLevel]::BluetoothEncryptionAllowNullAuthentication) }
+            Invoke-BtWarten $op $null 15000
+            return $sock
+        } catch {
+            $fehler.Add(('Versuch {0}: {1}' -f $stufe, (Get-InnersterFehler $_)))
+            try { $sock.Dispose() } catch { }
+        }
+    }
+    throw ('Verbindung zum Handy fehlgeschlagen - ' + ($fehler -join ' / '))
+}
+
 function Invoke-BtAnfrage($Service, [string]$Befehl) {
     # Oeffnet eine frische RFCOMM-Verbindung, sendet eine Befehlszeile und liest die Antwortzeile.
     # (Das Handy beantwortet pro Verbindung genau eine Zeile und schliesst dann.)
-    $sock = New-Object Windows.Networking.Sockets.StreamSocket
+    $sock = Connect-BtSocket $Service
     try {
-        Wait-WinRtAktion ($sock.ConnectAsync($Service.ConnectionHostName, $Service.ConnectionServiceName))
         $writer = New-Object Windows.Storage.Streams.DataWriter($sock.OutputStream)
         $writer.WriteBytes([System.Text.Encoding]::UTF8.GetBytes($Befehl + "`n"))
-        [void](Invoke-WinRtWarten ($writer.StoreAsync()) ([uint32]))
+        [void](Invoke-BtWarten ($writer.StoreAsync()) ([uint32]) 15000)
+        [void](Invoke-BtWarten ($writer.FlushAsync()) ([bool]) 15000)
         [void]$writer.DetachStream()
         $reader = New-Object Windows.Storage.Streams.DataReader($sock.InputStream)
         $reader.InputStreamOptions = [Windows.Storage.Streams.InputStreamOptions]::Partial
         $bytes = New-Object System.Collections.Generic.List[byte]
-        $bis = (Get-Date).AddSeconds(15)
-        while ((Get-Date) -lt $bis) {
-            $n = Invoke-WinRtWarten ($reader.LoadAsync(1)) ([uint32])
-            if ($n -lt 1) { break }
-            $b = $reader.ReadByte()
-            if ($b -eq 10) { break }
-            [void]$bytes.Add($b)
+        $fertig = $false
+        $bis = (Get-Date).AddSeconds(20)
+        while (-not $fertig -and (Get-Date) -lt $bis) {
+            $n = Invoke-BtWarten ($reader.LoadAsync(4096)) ([uint32]) 20000
+            if ($n -lt 1) { break }   # Handy hat die Verbindung geschlossen
+            for ($i = 0; $i -lt $n; $i++) {
+                $b = $reader.ReadByte()
+                if ($b -eq 10) { $fertig = $true; break }
+                [void]$bytes.Add($b)
+            }
         }
-        [void]$reader.DetachStream()
-        return [System.Text.Encoding]::UTF8.GetString($bytes.ToArray())
+        try { [void]$reader.DetachStream() } catch { }
+        if ($bytes.Count -eq 0) { throw 'Das Handy hat nicht geantwortet (App im Vordergrund?)' }
+        return [System.Text.Encoding]::UTF8.GetString($bytes.ToArray()).Trim()
     } finally {
         try { $sock.Dispose() } catch { }
     }
@@ -1161,36 +1210,62 @@ function Get-BtStatusText {
     return 'noch kein Versuch'
 }
 
-function Get-BtDienste {
+function Import-BtTypen {
+    $null = [Windows.Devices.Bluetooth.Rfcomm.RfcommDeviceService, Windows.Devices.Bluetooth, ContentType = WindowsRuntime]
+    $null = [Windows.Devices.Bluetooth.BluetoothDevice, Windows.Devices.Bluetooth, ContentType = WindowsRuntime]
+    $null = [Windows.Devices.Bluetooth.BluetoothAdapter, Windows.Devices.Bluetooth, ContentType = WindowsRuntime]
+    $null = [Windows.Devices.Enumeration.DeviceInformation, Windows.Devices.Enumeration, ContentType = WindowsRuntime]
+    $null = [Windows.Networking.Sockets.StreamSocket, Windows.Networking.Sockets, ContentType = WindowsRuntime]
+    $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
+    $null = [Windows.Storage.Streams.DataWriter, Windows.Storage.Streams, ContentType = WindowsRuntime]
+}
+
+function Get-BtDienste($Bericht) {
     # Findet den App-Dienst auf gekoppelten Handys. Zwei Wege, weil Windows den Dienst eines
     # gerade gestarteten Handy-Servers oft noch nicht kennt:
     #   1) direkter Dienst-Selektor (schnell, aber nur wenn Windows den Dienst schon kennt)
     #   2) alle gekoppelten Geraete durchgehen und den Dienst frisch per SDP abfragen (zuverlaessig)
+    # $Bericht (optional, Liste): nimmt fuer "Bluetooth testen" jeden Schritt auf.
     $sid = [Windows.Devices.Bluetooth.Rfcomm.RfcommServiceId]::FromUuid([guid]$BluetoothDienst)
     $dienste = New-Object System.Collections.Generic.List[object]
+    $notiz = { param($t) if ($null -ne $Bericht) { $Bericht.Add($t) } }
     try {
         $sel = [Windows.Devices.Bluetooth.Rfcomm.RfcommDeviceService]::GetDeviceSelector($sid)
-        $geraete = Invoke-WinRtWarten ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($sel)) ([Windows.Devices.Enumeration.DeviceInformationCollection])
+        $geraete = Invoke-BtWarten ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($sel)) ([Windows.Devices.Enumeration.DeviceInformationCollection])
+        & $notiz ('Weg 1 (bekannte Dienste): {0} Eintrag/Eintraege' -f @($geraete).Count)
         foreach ($g in $geraete) {
-            try { $svc = Invoke-WinRtWarten ([Windows.Devices.Bluetooth.Rfcomm.RfcommDeviceService]::FromIdAsync($g.Id)) ([Windows.Devices.Bluetooth.Rfcomm.RfcommDeviceService]); if ($svc) { $dienste.Add($svc) } } catch { }
+            try {
+                $svc = Invoke-BtWarten ([Windows.Devices.Bluetooth.Rfcomm.RfcommDeviceService]::FromIdAsync($g.Id)) ([Windows.Devices.Bluetooth.Rfcomm.RfcommDeviceService])
+                if ($svc) { $dienste.Add($svc); & $notiz ('  - ' + $g.Name + ': Dienst geoeffnet') }
+                else { & $notiz ('  - ' + $g.Name + ': Windows gibt keinen Zugriff (leer)') }
+            } catch { & $notiz ('  - ' + $g.Name + ': ' + (Get-InnersterFehler $_)) }
         }
-    } catch { }
+    } catch { & $notiz ('Weg 1 Fehler: ' + (Get-InnersterFehler $_)) }
     if ($dienste.Count -gt 0) { return $dienste }
 
     # Weg 2: jedes gekoppelte Bluetooth-Geraet nach dem Dienst fragen (ungecacht = frische SDP-Abfrage).
+    $letzterFehler = ''
     try {
-        $null = [Windows.Devices.Bluetooth.BluetoothDevice, Windows.Devices.Bluetooth, ContentType = WindowsRuntime]
         $selP = [Windows.Devices.Bluetooth.BluetoothDevice]::GetDeviceSelectorFromPairingState($true)
-        $paare = Invoke-WinRtWarten ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($selP)) ([Windows.Devices.Enumeration.DeviceInformationCollection])
+        $paare = Invoke-BtWarten ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($selP)) ([Windows.Devices.Enumeration.DeviceInformationCollection])
+        & $notiz ('Weg 2 (gekoppelte Geraete): {0}' -f @($paare).Count)
         foreach ($g in $paare) {
             try {
-                $dev = Invoke-WinRtWarten ([Windows.Devices.Bluetooth.BluetoothDevice]::FromIdAsync($g.Id)) ([Windows.Devices.Bluetooth.BluetoothDevice])
-                if (-not $dev) { continue }
-                $res = Invoke-WinRtWarten ($dev.GetRfcommServicesForIdAsync($sid, [Windows.Devices.Bluetooth.BluetoothCacheMode]::Uncached)) ([Windows.Devices.Bluetooth.Rfcomm.RfcommDeviceServicesResult])
-                if ($res -and $res.Services) { foreach ($svc in $res.Services) { if ($svc) { $dienste.Add($svc) } } }
-            } catch { }
+                $dev = Invoke-BtWarten ([Windows.Devices.Bluetooth.BluetoothDevice]::FromIdAsync($g.Id)) ([Windows.Devices.Bluetooth.BluetoothDevice])
+                if (-not $dev) { & $notiz ('  - ' + $g.Name + ': kein Zugriff auf das Geraet'); continue }
+                $res = Invoke-BtWarten ($dev.GetRfcommServicesForIdAsync($sid, [Windows.Devices.Bluetooth.BluetoothCacheMode]::Uncached)) ([Windows.Devices.Bluetooth.Rfcomm.RfcommDeviceServicesResult]) 20000
+                $anz = 0
+                if ($res -and $res.Services) { foreach ($svc in $res.Services) { if ($svc) { $dienste.Add($svc); $anz++ } } }
+                $err = if ($res) { [string]$res.Error } else { 'keine Antwort' }
+                & $notiz ('  - {0} ({1}): App-Dienst {2}x gefunden, Ergebnis: {3}' -f $g.Name, $dev.ConnectionStatus, $anz, $err)
+                if ($anz -eq 0 -and $err -and $err -ne 'Success') { $letzterFehler = $g.Name + ': ' + $err }
+            } catch {
+                & $notiz ('  - ' + $g.Name + ': ' + (Get-InnersterFehler $_))
+                $letzterFehler = $g.Name + ': ' + (Get-InnersterFehler $_)
+            }
         }
-    } catch { }
+    } catch { & $notiz ('Weg 2 Fehler: ' + (Get-InnersterFehler $_)) }
+    $script:BtSuchFehler = $letzterFehler
     return $dienste
 }
 
@@ -1206,17 +1281,15 @@ function Invoke-BluetoothHolen {
     try { $hat = $m.WaitOne(0) } catch [System.Threading.AbandonedMutexException] { $hat = $true }
     if (-not $hat) { return }
     try {
-        $null = [Windows.Devices.Bluetooth.Rfcomm.RfcommDeviceService, Windows.Devices.Bluetooth, ContentType = WindowsRuntime]
-        $null = [Windows.Devices.Enumeration.DeviceInformation, Windows.Devices.Enumeration, ContentType = WindowsRuntime]
-        $null = [Windows.Networking.Sockets.StreamSocket, Windows.Networking.Sockets, ContentType = WindowsRuntime]
-        $null = [Windows.Storage.Streams.DataReader, Windows.Storage.Streams, ContentType = WindowsRuntime]
-        $null = [Windows.Storage.Streams.DataWriter, Windows.Storage.Streams, ContentType = WindowsRuntime]
+        Import-BtTypen
         $dienste = @(Get-BtDienste)
         if ($dienste.Count -eq 0) {
-            Write-BtStatus 'Kein gekoppeltes Handy mit der App gefunden. Handy und PC einmal in den Windows-Bluetooth-Einstellungen koppeln und die App offen lassen (Bluetooth am Handy an).'
+            $grund = if ($script:BtSuchFehler) { ' (' + $script:BtSuchFehler + ')' } else { '' }
+            Write-BtStatus ('Kein gekoppeltes Handy mit der App gefunden' + $grund + '. App im Vordergrund offen lassen, Bluetooth am Handy an. Details: Rechtsklick auf das Uhr-Symbol - "Bluetooth testen".')
             return
         }
         $verbunden = $false
+        $letzterFehler = ''
         foreach ($svc in $dienste) {
             try {
                 $antwort = Invoke-BtAnfrage $svc ('DATEN ' + $code)
@@ -1239,18 +1312,78 @@ function Invoke-BluetoothHolen {
                 }
                 return   # ein Geraet hat geantwortet - fertig
             } catch {
-                Write-Protokoll "Bluetooth-Verbindung fehlgeschlagen: $($_.Exception.Message)"
+                $letzterFehler = Get-InnersterFehler $_
             }
         }
         if (-not $verbunden) {
-            Write-BtStatus 'Handy gefunden, aber keine Verbindung moeglich. Bitte die App im Vordergrund geoeffnet lassen und Bluetooth am Handy einschalten.'
+            Write-BtStatus ('Handy gefunden, aber keine Verbindung: ' + $letzterFehler)
         }
     } catch {
-        Write-BtStatus $_.Exception.Message
+        Write-BtStatus (Get-InnersterFehler $_)
     } finally {
         if ($hat) { $m.ReleaseMutex() }
         $m.Dispose()
     }
+}
+
+function Invoke-BluetoothTest {
+    # "Bluetooth testen": geht jeden Schritt einzeln durch und zeigt, wo es haengt.
+    # Ergebnis landet in bluetooth-test.txt und wird im Editor geoeffnet (zum Kopieren/Weiterschicken).
+    $b = New-Object System.Collections.Generic.List[string]
+    $b.Add('Bluetooth-Test ' + (Get-Date).ToString('dd.MM.yyyy HH:mm:ss'))
+    $b.Add('PC-Programm Version ' + (Get-LokaleVersion) + ', Windows ' + [Environment]::OSVersion.Version)
+    $verb = Get-Verbindung
+    $b.Add('Einstellung Verbindung: ' + $(switch ($verb) { 'WLAN' { 'Nur WLAN  <-- Bluetooth ist AUS (Einstellungen am PC)' } 'BT' { 'Nur Bluetooth' } default { 'WLAN und Bluetooth' } }))
+    $code = (Get-FensterEinst).HandyCode
+    if ($code -match '^\d{6}$') { $b.Add('Code fuer das Handy: gespeichert') }
+    else { $b.Add('Code fuer das Handy: FEHLT  <-- "Vom Handy uebernehmen" - Code aus der App eintragen - "Code speichern"') }
+    $b.Add('Letzte automatische Meldung: ' + (Get-BtStatusText))
+    $b.Add('')
+    $m = New-Object System.Threading.Mutex($false, 'Local\StundennachweisBluetooth')
+    $hat = $false
+    try { $hat = $m.WaitOne(40000) } catch [System.Threading.AbandonedMutexException] { $hat = $true }
+    try {
+        Import-BtTypen
+        try {
+            $ad = Invoke-BtWarten ([Windows.Devices.Bluetooth.BluetoothAdapter]::GetDefaultAsync()) ([Windows.Devices.Bluetooth.BluetoothAdapter])
+            if ($ad) { $b.Add(('Bluetooth am PC: vorhanden (klassisch: {0})' -f $ad.IsClassicSupported)) } else { $b.Add('Bluetooth am PC: NICHT gefunden') }
+        } catch { $b.Add('Bluetooth am PC: ' + (Get-InnersterFehler $_)) }
+        $dienste = @(Get-BtDienste $b)
+        $b.Add('')
+        if ($dienste.Count -eq 0) {
+            $b.Add('ERGEBNIS: Der App-Dienst wurde auf keinem gekoppelten Geraet gefunden.')
+            $b.Add('Pruefen: App auf dem Handy im Vordergrund offen? Bluetooth am Handy an? Handy in der Liste oben?')
+        }
+        $i = 0
+        foreach ($svc in $dienste) {
+            $i++
+            $name = '?'
+            try { $name = $svc.Device.Name } catch { }
+            $b.Add(('Dienst {0} auf "{1}" - Adresse {2} / {3}' -f $i, $name, $svc.ConnectionHostName, $svc.ConnectionServiceName))
+            try {
+                $z = Invoke-BtWarten ($svc.RequestAccessAsync()) ([Windows.Devices.Enumeration.DeviceAccessStatus]) 10000
+                $b.Add('  Zugriff erlaubt: ' + $z)
+            } catch { $b.Add('  Zugriff: ' + (Get-InnersterFehler $_)) }
+            try {
+                $antwort = Invoke-BtAnfrage $svc 'HALLO'
+                $b.Add('  HALLO -> ' + $antwort)
+                if ($code -match '^\d{6}$') {
+                    $d = Invoke-BtAnfrage $svc ('DATEN ' + $code)
+                    if ($d -match '"fehler"') { $b.Add('  Code -> passt NICHT zur App') }
+                    else { $b.Add(('  Daten abrufen -> OK ({0} Zeichen)' -f $d.Length)); $b.Add('ERGEBNIS: Bluetooth funktioniert.') }
+                }
+            } catch { $b.Add('  Verbindung -> ' + (Get-InnersterFehler $_)) }
+        }
+    } catch {
+        $b.Add('FEHLER: ' + (Get-InnersterFehler $_))
+    } finally {
+        if ($hat) { $m.ReleaseMutex() }
+        $m.Dispose()
+    }
+    $datei = Join-Path $DatenOrdner 'bluetooth-test.txt'
+    try { $b | Set-Content -LiteralPath $datei -Encoding UTF8 } catch { }
+    Write-Protokoll ('Bluetooth-Test: ' + ($b -join ' | '))
+    try { Start-Process -FilePath 'notepad.exe' -ArgumentList "`"$datei`"" } catch { }
 }
 
 function Get-HotspotManager {
@@ -1799,7 +1932,7 @@ th { background: #eef4fa; }
 <li>Das Handy ist im WLAN des PCs: am einfachsten im <b>Hotspot des PCs</b> &ndash; den schaltet das Programm beim Start selbst ein. WLAN-Name und Passwort siehst du, wenn du mit der Maus &uuml;ber &bdquo;Hotspot an&ldquo; in der Statusleiste f&auml;hrst. Alternativ: gleiches WLAN oder Hotspot des Handys.</li>
 <li>PC und App sind einmal gekoppelt (Code, siehe 3).</li>
 </ul>
-<p><b>Per Bluetooth:</b> Zus&auml;tzlich kann das Handy die Daten per Bluetooth an den PC geben. Handy und PC daf&uuml;r einmal koppeln (am PC: Einstellungen &rarr; Bluetooth &rarr; Ger&auml;t hinzuf&uuml;gen); der PC holt die Daten dann automatisch ab, solange die App offen ist. <b>Wichtig:</b> In den Bluetooth-Einstellungen des Handys <b>nicht</b> auf den PC tippen &ndash; die Meldung &bdquo;Verbindung kann nicht hergestellt werden&ldquo; ist dort normal, denn der PC verbindet sich selbst. Ob alles bereit ist, zeigt die App unter &bdquo;&Uuml;bertragung / Status&ldquo; in der Zeile &bdquo;Bluetooth&ldquo;. Der PC braucht einmal den 6-stelligen Code (per WLAN oder unter &bdquo;Vom Handy &uuml;bernehmen&ldquo; &rarr; &bdquo;Code speichern&ldquo;). Ein- und ausschalten l&auml;sst sich das am PC unter &bdquo;Einstellungen&ldquo; (&bdquo;Auch per Bluetooth &uuml;bertragen&ldquo;).</p>
+<p><b>Per Bluetooth:</b> Zus&auml;tzlich kann das Handy die Daten per Bluetooth an den PC geben. Handy und PC daf&uuml;r einmal koppeln (am PC: Einstellungen &rarr; Bluetooth &rarr; Ger&auml;t hinzuf&uuml;gen); der PC holt die Daten dann automatisch ab, solange die App offen ist. <b>Wichtig:</b> In den Bluetooth-Einstellungen des Handys <b>nicht</b> auf den PC tippen &ndash; die Meldung &bdquo;Verbindung kann nicht hergestellt werden&ldquo; ist dort normal, denn der PC verbindet sich selbst. Ob alles bereit ist, zeigt die App unter &bdquo;&Uuml;bertragung / Status&ldquo; in der Zeile &bdquo;Bluetooth&ldquo;. Der PC braucht einmal den 6-stelligen Code (per WLAN oder unter &bdquo;Vom Handy &uuml;bernehmen&ldquo; &rarr; &bdquo;Code speichern&ldquo;). Ein- und ausschalten l&auml;sst sich das am PC unter &bdquo;Einstellungen&ldquo; (&bdquo;Auch per Bluetooth &uuml;bertragen&ldquo;). Klappt es nicht: Rechtsklick auf das Uhr-Symbol &rarr; <b>Bluetooth testen &hellip;</b> (App dabei offen lassen) &ndash; das Ergebnis zeigt genau, an welchem Schritt es h&auml;ngt.</p>
 <p>Der PC schaut alle 15 Sekunden nach. Danach siehst du in der App &bdquo;Alles beim PC&ldquo;, am PC den Hinweis &bdquo;Vom Handy &uuml;bernommen&ldquo;. &Uuml;bertragen werden Zeiten, Projektverteilung, Projektliste, Name und Personalnummer.</p>
 
 <h2 id="projekte">7. Projekte und Stunden</h2>
@@ -3025,6 +3158,10 @@ function Start-App([string]$Modus) {
         [void]$menu.Items.Add(('Vom Handy ' + [char]0x00FC + 'bernehmen ...'), $null, { & $zeigeHandy })
         [void]$menu.Items.Add('Einstellungen ...', $null, { & $zeigeEinstellungen })
         [void]$menu.Items.Add('Anleitung ...', $null, { Show-Anleitung })
+        [void]$menu.Items.Add('Bluetooth testen ...', $null, {
+            Start-Hintergrund 'BluetoothTest'
+            $tray.ShowBalloonTip(6000, 'Stundennachweis', ('Bluetooth-Test l' + [char]0x00E4 + 'uft (bis zu 1 Minute). App auf dem Handy offen lassen - das Ergebnis ' + [char]0x00F6 + 'ffnet sich im Editor.'), 'Info')
+        })
         [void]$menu.Items.Add(('Excel-Datei ' + [char]0x00F6 + 'ffnen'), $null, {
             try { Start-Process -FilePath (Get-DateiFuerJahr (Get-Date).Year) } catch { Write-Protokoll "FEHLER: $($_.Exception.Message)" }
         })
@@ -3169,6 +3306,7 @@ try {
     if ($Aktion -eq 'Hotspot') { Invoke-HotspotStart; return }
     if ($Aktion -eq 'Update') { [void](Invoke-Update); return }
     if ($Aktion -eq 'BluetoothHolen') { Invoke-BluetoothHolen; return }
+    if ($Aktion -eq 'BluetoothTest') { Invoke-BluetoothTest; return }
     if ($Aktion -eq 'Einrichten') { Invoke-Einrichtung; return }
     if ($Aktion -eq 'HotspotAus') {
         try { Stop-PcHotspot; Remove-Item -LiteralPath $HotspotDatei -ErrorAction SilentlyContinue; Write-Protokoll 'PC-Hotspot ausgeschaltet.' }
