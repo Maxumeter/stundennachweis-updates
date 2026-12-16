@@ -473,6 +473,12 @@ function ConvertTo-Anteil([string]$Text) {
     throw "Ungueltiger Anteil '$Text' (z. B. 2:30, 2,5 oder 40%)."
 }
 
+function Get-BuchbareProjekte {
+    # Projekte, auf die Stunden verteilt werden duerfen: ohne die Projekte aus der Excel-Datei,
+    # die noch nicht beim Handy angekommen sind (ueber die Verteilung entscheidet das Handy).
+    $offen = @((Get-FensterEinst).ProjekteAnHandy)
+    return @(Get-Projekte | Where-Object { $offen -notcontains ([string]$_.Nummer).ToUpper() })
+}
 function Get-Verteilung([double]$Gesamt, $Projekte, [switch]$Still) {
     # Verteilt die Arbeitszeit auf die Projekte.
     #  - feste Stunden und Prozente zuerst
@@ -661,7 +667,7 @@ function Save-ProjektSchnappschuss([datetime]$Tag) {
     # wird der Tag spaeter mit genau dieser Verteilung nachgetragen - auch wenn die Projekte
     # im Fenster inzwischen geaendert wurden.
     $h = Get-ProjektSchnappschuesse
-    $h[$Tag.ToString('yyyy-MM-dd')] = @(Get-Projekte)
+    $h[$Tag.ToString('yyyy-MM-dd')] = @(Get-BuchbareProjekte)
     $grenze = (Get-Date).Date.AddDays(-120).ToString('yyyy-MM-dd')
     $o = [ordered]@{}
     foreach ($k in ($h.Keys | Sort-Object)) { if ($k -ge $grenze) { $o[$k] = @($h[$k]) } }
@@ -676,7 +682,7 @@ function Get-SyncKandidaten($Stempel, $Status) {
     $schnapp = Get-ProjektSchnappschuesse
     $handyTage = Get-HandyTage
     $aktuell = @()
-    if ($Einst.ProjektstundenEintragen) { $aktuell = @(Get-Projekte) }
+    if ($Einst.ProjektstundenEintragen) { $aktuell = @(Get-BuchbareProjekte) }
     $liste = @()
     for ($i = $tageZurueck; $i -ge 0; $i--) {
         $tag = $heute.AddDays(-$i)
@@ -806,9 +812,9 @@ function Invoke-Sync {
             $kopfNeu = ($kopfWert -ne '||v2' -and $status[$kopfKey] -ne $kopfWert)
             $reparaturKey = 'auftragsspalten-' + $gruppe.Name
             $reparaturNoetig = ($status[$reparaturKey] -ne 'v2')   # v2: Projektzeilen in 30-Tage-Monaten
-            $importKey = 'excel-projekte-' + $gruppe.Name
-            # Einmalig: schon vorhandene Projekte aus dem Blatt des aktuellen Monats uebernehmen (nur im Blatt des laufenden Jahres).
-            $importNoetig = ($gruppe.Name -eq [string]$heute.Year) -and ($status[$importKey] -ne 'v2')   # v2: nur aktueller Monat
+            $importKey = 'excel-projekte-' + $heute.ToString('yyyy-MM')
+            # Einmal pro Monat: Projekte aus dem Blatt des aktuellen Monats uebernehmen (nur im Blatt des laufenden Jahres).
+            $importNoetig = ($gruppe.Name -eq [string]$heute.Year) -and ($status[$importKey] -ne 'v3')
             if ($kandidaten.Count -eq 0 -and -not $kopfNeu -and -not $reparaturNoetig -and -not $importNoetig) { continue }
 
             $sitzung = Open-Mappe $pfad
@@ -818,7 +824,7 @@ function Invoke-Sync {
             }
             if ($importNoetig) {
                 [void](Import-ExcelProjekte $sitzung.Mappe)   # schreibt nur in die Benutzerdaten, nicht in die Excel-Datei
-                $status[$importKey] = 'v2'
+                $status[$importKey] = 'v3'
             }
             if ($kopfNeu) {
                 if (Set-Kopfdaten $sitzung.Mappe $fe.Personalnummer $fe.Name) { $geaendert = $true }
@@ -953,8 +959,21 @@ function Import-HandyDaten($Antwort) {
     if ($Antwort.PSObject.Properties['projekte']) {
         $liste = @($Antwort.projekte | Where-Object { $_ -and ([string]$_.nummer).Trim() } | ForEach-Object {
             [ordered]@{ Nummer = ([string]$_.nummer).Trim(); Bezeichnung = ([string]$_.bezeichnung).Trim(); Anteil = ([string]$_.anteil).Trim() } })
+        $fe = Get-FensterEinst
+        # Projekte aus der Excel-Datei, die das Handy noch nicht kennt, nicht verwerfen - sie gehen
+        # beim Bestaetigen ans Handy. Sobald das Handy sie selbst meldet, sind sie "zugestellt".
+        $amHandy = @{}
+        foreach ($p in $liste) { $amHandy[([string]$p.Nummer).ToUpper()] = $true }
+        $offen = @()
+        foreach ($key in @($fe.ProjekteAnHandy)) {
+            if ($amHandy.ContainsKey($key)) { continue }
+            $pcP = @($fe.Projekte | Where-Object { ([string]$_.Nummer).ToUpper() -eq $key } | Select-Object -First 1)
+            if ($pcP.Count -eq 0) { continue }
+            $liste += [ordered]@{ Nummer = [string]$pcP[0].Nummer; Bezeichnung = [string]$pcP[0].Bezeichnung; Anteil = [string]$pcP[0].Anteil }
+            $offen += $key
+        }
+        if (@($fe.ProjekteAnHandy).Count -ne $offen.Count) { $fe.ProjekteAnHandy = $offen; Save-FensterEinst $fe }
         if ($liste.Count -gt 0) {
-            $fe = Get-FensterEinst
             $alt = Get-ProjektSignatur @($fe.Projekte | ForEach-Object { [pscustomobject]$_ })
             $neuSig = Get-ProjektSignatur @($liste | ForEach-Object { [pscustomobject]$_ })
             if ($alt -ne $neuSig) {
@@ -1553,7 +1572,7 @@ function Stop-PcHotspot {
 
 function Get-FensterEinst {
     # Gemerkte Angaben aus dem Fenster: Haken, Personalnummer, Name
-    $e = @{ AutomatischSchliessen = $false; Personalnummer = ''; Name = ''; Projekte = @(); DetailsOffen = $false; HandyCode = ''; HandyIp = ''; ExcelDatei = ''; AutoUpdate = $true; Optionen = @{} }
+    $e = @{ AutomatischSchliessen = $false; Personalnummer = ''; Name = ''; Projekte = @(); DetailsOffen = $false; HandyCode = ''; HandyIp = ''; ExcelDatei = ''; AutoUpdate = $true; Optionen = @{}; ProjekteAnHandy = @() }
     try {
         if (Test-Path -LiteralPath $FensterDatei) {
             $o = Get-Content -LiteralPath $FensterDatei -Raw -Encoding UTF8 | ConvertFrom-Json
@@ -1566,6 +1585,7 @@ function Get-FensterEinst {
             if ($o.ExcelDatei) { $e.ExcelDatei = [string]$o.ExcelDatei }
             if ($null -ne $o.AutoUpdate) { $e.AutoUpdate = [bool]$o.AutoUpdate }
             if ($o.Optionen) { foreach ($pp in $o.Optionen.PSObject.Properties) { $e.Optionen[$pp.Name] = $pp.Value } }
+            if ($o.PSObject.Properties['ProjekteAnHandy']) { $e.ProjekteAnHandy = @($o.ProjekteAnHandy | Where-Object { $_ } | ForEach-Object { ([string]$_).Trim().ToUpper() }) }
             if ($o.PSObject.Properties['Projekte']) {
                 $e.Projekte = @($o.Projekte | Where-Object { $_ -and ([string]$_.Nummer).Trim() } | ForEach-Object {
                     [ordered]@{ Nummer = ([string]$_.Nummer).Trim(); Bezeichnung = ([string]$_.Bezeichnung).Trim(); Anteil = ([string]$_.Anteil).Trim() } })
@@ -1665,6 +1685,7 @@ function Import-ExcelProjekte($Mappe) {
         }
         $p = [ordered]@{ Nummer = $e.Nummer; Bezeichnung = $e.Bezeichnung; Anteil = '' }   # Anteil leer = Rest
         $liste += $p
+        if (@($fe.ProjekteAnHandy) -notcontains $key) { $fe.ProjekteAnHandy = @($fe.ProjekteAnHandy) + $key }
         $vorhanden[$key] = $p
         $neu += $(if ($e.Bezeichnung) { "$($e.Nummer) ($($e.Bezeichnung))" } else { $e.Nummer })
         $geaendert = $true
@@ -2019,7 +2040,7 @@ th { background: #eef4fa; }
 <h2 id="buero">4. Ein Tag im B&uuml;ro</h2>
 <ol>
 <li><b>Kommen/Gehen</b> werden &uuml;ber die App erfasst und automatisch an den PC &uuml;bertragen. Der PC tr&auml;gt alles in die Excel-Datei ein.</li>
-<li>Das PC-Fenster ist eine reine <b>Anzeige</b> mit vier Bereichen: <b>Heute</b> (Kommen, Gehen, angewendete Pause, Arbeitszeit), <b>Diese Woche</b> (jeder Tag mit Stunden und Summe), <b>Projekte heute</b> (Stunden je Projekt) und <b>Person</b> (Name, Personalnummer). Unten zeigt die Statusleiste Hotspot, Excel-Datei und Handy.</li>
+<li>Das PC-Fenster ist eine reine <b>Anzeige</b> mit vier Bereichen: <b>Heute</b> (Kommen, Gehen, angewendete Pause, Arbeitszeit), <b>Diese Woche</b> (jeder Tag mit Stunden und Summe), <b>Projekte heute</b> (Stunden je Projekt aus der App, darunter grau die &uuml;brigen Projekte aus App und Excel-Monatsblatt) und <b>Person</b> (Name, Personalnummer). Unten zeigt die Statusleiste Hotspot, Excel-Datei und Handy.</li>
 <li>Korrigieren geht nur in der App (unter &bdquo;Erfasste Tage&ldquo;).</li>
 <li>Der PC erfasst <b>keine</b> Uhrzeiten (auch nicht beim Herunterfahren). Vergessenes GEHEN in der App unter &bdquo;Erfasste Tage&ldquo; nachtragen.</li>
 </ol>
@@ -2463,20 +2484,35 @@ function Start-App([string]$Modus) {
             $lvProjekte.Items.Clear()
             $alleProjekte = @(Get-Projekte)
             $hT = (Get-HandyTage)[$heute.ToString('yyyy-MM-dd')]
-            $pl = $(if ($hT -and @($hT.Projekte).Count -gt 0) { @($hT.Projekte) } else { $alleProjekte })
+            $pl = $(if ($hT -and @($hT.Projekte).Count -gt 0) { @($hT.Projekte) } else { @(Get-BuchbareProjekte) })
             $verteilung = @()
             if ($pl.Count -gt 0) { try { $verteilung = @(Get-Verteilung ([math]::Round($std, 2)) $pl -Still) } catch { } }
-            if ($verteilung.Count -gt 0) {
-                foreach ($v in $verteilung) {
-                    $bez = [string]$v.Bezeichnung
-                    if (-not $bez) { $bez = [string](@($alleProjekte | Where-Object { $_.Nummer -ieq $v.Nummer } | Select-Object -First 1).Bezeichnung) }
-                    $it = New-Object System.Windows.Forms.ListViewItem([string]$v.Nummer)
-                    [void]$it.SubItems.Add($bez)
-                    [void]$it.SubItems.Add(([double]$v.Stunden).ToString('0.00', $DeKultur) + ' h')
-                    [void]$lvProjekte.Items.Add($it)
-                }
-            } else {
-                $it = New-Object System.Windows.Forms.ListViewItem('Keine Projekte ' + $strich + ' bitte in der App anlegen.')
+            $gezeigt = @{}
+            foreach ($v in $verteilung) {
+                $bez = [string]$v.Bezeichnung
+                if (-not $bez) { $bez = [string](@($alleProjekte | Where-Object { $_.Nummer -ieq $v.Nummer } | Select-Object -First 1).Bezeichnung) }
+                $it = New-Object System.Windows.Forms.ListViewItem([string]$v.Nummer)
+                [void]$it.SubItems.Add($bez)
+                [void]$it.SubItems.Add(([double]$v.Stunden).ToString('0.00', $DeKultur) + ' h')
+                [void]$lvProjekte.Items.Add($it)
+                $gezeigt[([string]$v.Nummer).ToUpper()] = $true
+            }
+            # Weitere Projekte aus App und Excel-Datei (aktueller Monat), auf die heute nichts gebucht ist - grau
+            $anHandy = @((Get-FensterEinst).ProjekteAnHandy)
+            foreach ($p in $alleProjekte) {
+                $key = ([string]$p.Nummer).ToUpper()
+                if (-not $key -or $gezeigt.ContainsKey($key)) { continue }
+                $it = New-Object System.Windows.Forms.ListViewItem([string]$p.Nummer)
+                $bez = [string]$p.Bezeichnung
+                if ($anHandy -contains $key) { $bez = $(if ($bez) { $bez + ' ' } else { '' }) + '(aus Excel)' }
+                [void]$it.SubItems.Add($bez)
+                [void]$it.SubItems.Add($strich)
+                $it.ForeColor = $farbeGrau
+                [void]$lvProjekte.Items.Add($it)
+                $gezeigt[$key] = $true
+            }
+            if ($gezeigt.Count -eq 0) {
+                $it = New-Object System.Windows.Forms.ListViewItem('Keine Projekte ' + $strich + ' in der App anlegen oder im Monatsblatt der Excel-Datei eintragen.')
                 $it.ForeColor = $farbeGrau
                 [void]$lvProjekte.Items.Add($it)
             }
