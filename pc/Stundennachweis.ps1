@@ -7,7 +7,7 @@
 
 .DESCRIPTION
     Bedient wird alles in der App. Das Fenster oben rechts zeigt nur an
-    (Heute, Diese Woche, Projekte heute, Person, Status).
+    (Heute, Diese Woche, Projekte diese Woche, Person, Status).
     Die Windows-Aufgabenplanung ruft dieses Skript auf:
       - beim Anmelden und Entsperren   -> -Aktion Kommen
         Startet das Programm; ist heute noch kein KOMMEN erfasst, erscheint das Fenster.
@@ -478,6 +478,45 @@ function Clear-ProjekteAnHandy {
     # Loescht man sie danach in der App, bleiben sie geloescht.
     $fe = Get-FensterEinst
     if (@($fe.ProjekteAnHandy).Count -gt 0) { $fe.ProjekteAnHandy = @(); Save-FensterEinst $fe }
+}
+function Get-WochenProjekte([datetime]$Heute, [double]$StundenHeute, $Stempel) {
+    # Projektstunden von Montag bis heute: je Tag die gearbeitete Zeit (ohne Urlaub/Feiertag) auf die
+    # Projekte des Tages verteilt - so, wie sie auch in die Excel-Datei gehen
+    # (Projekte des Tages vom Handy, sonst der gemerkte Stand des Tages, sonst die aktuelle Liste).
+    # Ergebnis: geordnet NUMMER -> @{ Nummer; Bezeichnung; Woche; Heute }
+    $handyTage = Get-HandyTage
+    $schnapp = Get-ProjektSchnappschuesse
+    $buchbar = @(Get-BuchbareProjekte)
+    $ergebnis = [ordered]@{}
+    for ($t = (Get-Wochenanfang $Heute); $t -le $Heute; $t = $t.AddDays(1)) {
+        $key = $t.ToString('yyyy-MM-dd')
+        $h = 0.0
+        if ($t -eq $Heute) { $h = $StundenHeute }
+        else {
+            $zt = Get-TagesZeiten $t $Stempel
+            if ($zt -and $null -ne $zt.Beginn -and $null -ne $zt.Ende) {
+                $anw = $zt.Ende - $zt.Beginn
+                $h = [math]::Max(0.0, ($anw - (Get-PauseFuer $anw)).TotalHours)
+            }
+        }
+        if ($h -le 0) { continue }
+        $pl = @()
+        if ($handyTage.ContainsKey($key) -and @($handyTage[$key].Projekte).Count -gt 0) { $pl = @($handyTage[$key].Projekte) }
+        elseif ($schnapp.ContainsKey($key) -and @($schnapp[$key]).Count -gt 0) { $pl = @($schnapp[$key]) }
+        else { $pl = $buchbar }
+        if ($pl.Count -eq 0) { continue }
+        $vt = @()
+        try { $vt = @(Get-Verteilung ([math]::Round($h, 2)) $pl -Still) } catch { }
+        foreach ($v in $vt) {
+            $nk = ([string]$v.Nummer).Trim().ToUpper()
+            if (-not $nk) { continue }
+            if (-not $ergebnis.Contains($nk)) { $ergebnis[$nk] = @{ Nummer = ([string]$v.Nummer).Trim(); Bezeichnung = [string]$v.Bezeichnung; Woche = 0.0; Heute = 0.0 } }
+            $ergebnis[$nk].Woche += [double]$v.Stunden
+            if ($t -eq $Heute) { $ergebnis[$nk].Heute += [double]$v.Stunden }
+            if (-not $ergebnis[$nk].Bezeichnung -and $v.Bezeichnung) { $ergebnis[$nk].Bezeichnung = [string]$v.Bezeichnung }
+        }
+    }
+    return $ergebnis
 }
 function Get-BuchbareProjekte {
     # Projekte, auf die Stunden verteilt werden duerfen: ohne die Projekte aus der Excel-Datei,
@@ -2061,7 +2100,7 @@ th { background: #eef4fa; }
 <h2 id="buero">4. Ein Tag im B&uuml;ro</h2>
 <ol>
 <li><b>Kommen/Gehen</b> werden &uuml;ber die App erfasst und automatisch an den PC &uuml;bertragen. Der PC tr&auml;gt alles in die Excel-Datei ein.</li>
-<li>Das PC-Fenster ist eine reine <b>Anzeige</b> mit vier Bereichen: <b>Heute</b> (Kommen, Gehen, angewendete Pause, Arbeitszeit), <b>Diese Woche</b> (jeder Tag mit Stunden und Summe), <b>Projekte heute</b> (Stunden je Projekt aus der App, darunter grau die &uuml;brigen Projekte aus App und Excel-Monatsblatt) und <b>Person</b> (Name, Personalnummer). Unten zeigt die Statusleiste Hotspot, Excel-Datei und Handy.</li>
+<li>Das PC-Fenster ist eine reine <b>Anzeige</b> mit vier Bereichen: <b>Heute</b> (Kommen, Gehen, angewendete Pause, Arbeitszeit), <b>Diese Woche</b> (jeder Tag mit Stunden und Summe), <b>Projekte diese Woche</b> (Stunden je Projekt heute und von Montag bis heute, darunter grau die &uuml;brigen Projekte aus App und Excel-Monatsblatt) und <b>Person</b> (Name, Personalnummer). Unten zeigt die Statusleiste Hotspot, Excel-Datei und Handy.</li>
 <li>Korrigieren geht nur in der App (unter &bdquo;Erfasste Tage&ldquo;).</li>
 <li>Der PC erfasst <b>keine</b> Uhrzeiten (auch nicht beim Herunterfahren). Vergessenes GEHEN in der App unter &bdquo;Erfasste Tage&ldquo; nachtragen.</li>
 </ol>
@@ -2416,9 +2455,9 @@ function Start-App([string]$Modus) {
         $vSumme.Font = $schriftFett
         $tip.SetToolTip($vSumme, 'Vergangene Tage wie in der Excel-Datei (Gesamtstunden), heute bis jetzt mit Pause')
 
-        # ---- 3. Projekte heute
-        [void](New-Abschnitt 'PROJEKTE HEUTE' 338)
-        $lvProjekte = New-Liste 364 110 @(@('Auftragsnr.', 120), @('Bezeichnung', 196), @('Stunden', 90, 'Right'))
+        # ---- 3. Projekte diese Woche
+        [void](New-Abschnitt 'PROJEKTE DIESE WOCHE' 338)
+        $lvProjekte = New-Liste 364 110 @(@('Auftragsnr.', 110), @('Bezeichnung', 150), @('Heute', 66, 'Right'), @('Woche', 80, 'Right'))
 
         # ---- 4. Person
         [void](New-Abschnitt 'PERSON  (wird in der App eingetragen)' 488)
@@ -2500,25 +2539,36 @@ function Start-App([string]$Modus) {
             $lvWoche.EndUpdate()
             $vSumme.Text = Format-Stunden $summe
 
-            # --- Projekte heute (Verteilung aus der App, sonst die Projektliste)
+            # --- Projekte dieser Woche (Stunden je Projekt Montag bis heute, dazu der Anteil von heute)
+            $projWoche = Get-WochenProjekte $heute $std $stempel
             $lvProjekte.BeginUpdate()
             $lvProjekte.Items.Clear()
             $alleProjekte = @(Get-Projekte)
-            $hT = (Get-HandyTage)[$heute.ToString('yyyy-MM-dd')]
-            $pl = $(if ($hT -and @($hT.Projekte).Count -gt 0) { @($hT.Projekte) } else { @(Get-BuchbareProjekte) })
-            $verteilung = @()
-            if ($pl.Count -gt 0) { try { $verteilung = @(Get-Verteilung ([math]::Round($std, 2)) $pl -Still) } catch { } }
+            $fmtStd = { param($x) if ($x -gt 0.004) { ([double]$x).ToString('0.00', $DeKultur) + ' h' } else { $strich } }
             $gezeigt = @{}
-            foreach ($v in $verteilung) {
-                $bez = [string]$v.Bezeichnung
-                if (-not $bez) { $bez = [string](@($alleProjekte | Where-Object { $_.Nummer -ieq $v.Nummer } | Select-Object -First 1).Bezeichnung) }
-                $it = New-Object System.Windows.Forms.ListViewItem([string]$v.Nummer)
+            $summeP = 0.0; $summeH = 0.0
+            foreach ($nk in @($projWoche.Keys)) {
+                $pw = $projWoche[$nk]
+                if ($pw.Woche -le 0.004) { continue }
+                $bez = $pw.Bezeichnung
+                if (-not $bez) { $bez = [string](@($alleProjekte | Where-Object { ([string]$_.Nummer).ToUpper() -eq $nk } | Select-Object -First 1).Bezeichnung) }
+                $it = New-Object System.Windows.Forms.ListViewItem($pw.Nummer)
                 [void]$it.SubItems.Add($bez)
-                [void]$it.SubItems.Add(([double]$v.Stunden).ToString('0.00', $DeKultur) + ' h')
+                [void]$it.SubItems.Add((& $fmtStd $pw.Heute))
+                [void]$it.SubItems.Add((& $fmtStd $pw.Woche))
                 [void]$lvProjekte.Items.Add($it)
-                $gezeigt[([string]$v.Nummer).ToUpper()] = $true
+                $gezeigt[$nk] = $true
+                $summeP += $pw.Woche; $summeH += $pw.Heute
             }
-            # Weitere Projekte aus App und Excel-Datei (aktueller Monat), auf die heute nichts gebucht ist - grau
+            if ($gezeigt.Count -gt 1) {
+                $it = New-Object System.Windows.Forms.ListViewItem('Summe')
+                [void]$it.SubItems.Add('')
+                [void]$it.SubItems.Add((& $fmtStd $summeH))
+                [void]$it.SubItems.Add((& $fmtStd $summeP))
+                $it.Font = $schriftFett
+                [void]$lvProjekte.Items.Add($it)
+            }
+            # Weitere Projekte aus App und Excel-Datei (aktueller Monat) ohne Stunden in dieser Woche - grau
             $anHandy = @((Get-FensterEinst).ProjekteAnHandy)
             foreach ($p in $alleProjekte) {
                 $key = ([string]$p.Nummer).ToUpper()
@@ -2527,6 +2577,7 @@ function Start-App([string]$Modus) {
                 $bez = [string]$p.Bezeichnung
                 if ($anHandy -contains $key) { $bez = $(if ($bez) { $bez + ' ' } else { '' }) + '(aus Excel)' }
                 [void]$it.SubItems.Add($bez)
+                [void]$it.SubItems.Add($strich)
                 [void]$it.SubItems.Add($strich)
                 $it.ForeColor = $farbeGrau
                 [void]$lvProjekte.Items.Add($it)
