@@ -1459,10 +1459,25 @@ function Invoke-BluetoothHolen([int]$WartenMs = 0) {
     }
     try {
         Import-BtTypen
+        # Ist Bluetooth am PC ueberhaupt da und eingeschaltet? (echte Stoerung, nicht "App zu")
+        $ad = $null
+        try { $ad = Invoke-BtWarten ([Windows.Devices.Bluetooth.BluetoothAdapter]::GetDefaultAsync()) ([Windows.Devices.Bluetooth.BluetoothAdapter]) 10000 } catch { }
+        if (-not $ad) {
+            Write-BtStatus 'Kein Bluetooth am PC gefunden.'; Set-BtErgebnis 'fehler' 'Kein Bluetooth am PC gefunden.' @()
+            return
+        }
+        try {
+            $null = [Windows.Devices.Radios.Radio, Windows.System.Devices, ContentType = WindowsRuntime]
+            $funk = Invoke-BtWarten ($ad.GetRadioAsync()) ([Windows.Devices.Radios.Radio]) 10000
+            if ($funk -and [string]$funk.State -ne 'On') {
+                Write-BtStatus 'Bluetooth am PC ist ausgeschaltet.'; Set-BtErgebnis 'fehler' 'Bluetooth am PC ist ausgeschaltet.' @()
+                return
+            }
+        } catch { }
         $dienste = @(Get-BtDienste)
         if ($dienste.Count -eq 0) {
             $grund = if ($script:BtSuchFehler) { ' (' + $script:BtSuchFehler + ')' } else { '' }
-            Write-BtStatus ('Kein gekoppeltes Handy mit der App gefunden' + $grund + '. App im Vordergrund offen lassen, Bluetooth am Handy an. Details: Rechtsklick auf das Uhr-Symbol - "Bluetooth testen".')
+            Write-BtStatus ('App nicht erreichbar - die App ist auf dem Handy nicht geoeffnet oder Bluetooth am Handy ist aus' + $grund + '.')
             Set-BtErgebnis 'nichtgefunden' ('Kein gekoppeltes Handy mit offener App gefunden' + $grund + '.') @()
             return
         }
@@ -1473,7 +1488,7 @@ function Invoke-BluetoothHolen([int]$WartenMs = 0) {
                 if (-not $antwort) { continue }
                 $daten = $antwort | ConvertFrom-Json
                 if ($daten.PSObject.Properties['fehler']) {
-                    Write-BtStatus 'Der Code passt nicht zur App. In der App unter Einstellungen den 6-stelligen Code pruefen.'
+                    Write-BtStatus 'Code passt nicht zur App. Den 6-stelligen Code aus der App unter "Vom Handy uebernehmen" neu eintragen.'
                     Set-BtErgebnis 'code' 'Der Code passt nicht zur App.' @()
                     return
                 }
@@ -1498,11 +1513,11 @@ function Invoke-BluetoothHolen([int]$WartenMs = 0) {
                 $letzterFehler = Get-InnersterFehler $_
             }
         }
-        Write-BtStatus ('Handy gefunden, aber keine Verbindung: ' + $letzterFehler)
+        Write-BtStatus ('App nicht erreichbar - das Handy ist bekannt, aber die App antwortet nicht (nicht geoeffnet?). ' + $letzterFehler)
         Set-BtErgebnis 'fehler' ('Handy gefunden, aber keine Verbindung: ' + $letzterFehler) @()
     } catch {
         $t = Get-InnersterFehler $_
-        Write-BtStatus $t; Set-BtErgebnis 'fehler' $t @()
+        Write-BtStatus ('Fehler: ' + $t); Set-BtErgebnis 'fehler' $t @()
     } finally {
         if ($hat) { $m.ReleaseMutex() }
         $m.Dispose()
@@ -2769,12 +2784,24 @@ function Start-App([string]$Modus) {
             $btKontakt = $null
             $btK = Get-BtKontakt
             if ($btK -and $btK.Zeit) { try { $btKontakt = [datetime]::Parse([string]$btK.Zeit) } catch { } }
-            $btText = ''; $btFarbe = $grau; $btTipp = 'Bluetooth: ' + (Get-BtStatusText)
+            $btText = ''; $btFarbe = $grau
+            $btStatus = Get-BtStatusText
+            $btTipp = 'Bluetooth: ' + $btStatus
             if (Test-BluetoothUebertragung) {
-                $btStatus = Get-BtStatusText
+                $orange = [System.Drawing.Color]::DarkOrange
+                $rot = [System.Drawing.Color]::DarkRed
                 if ($btKontakt -and ((Get-Date) - $btKontakt).TotalSeconds -lt 150) { $btText = 'Bluetooth: ok'; $btFarbe = $gruen }
-                elseif ($btStatus -eq 'noch kein Versuch' -or $btStatus -like 'verbunden*') { $btText = 'Bluetooth: bereit' }
-                else { $btText = 'Bluetooth: Fehler'; $btFarbe = [System.Drawing.Color]::DarkOrange }
+                elseif ($btStatus -like 'Code fehlt*') { $btText = 'Bluetooth: Code fehlt'; $btFarbe = $orange }
+                elseif ($btStatus -like 'Code passt nicht*' -or $btStatus -like 'Der Code passt nicht*') { $btText = 'Bluetooth: Code falsch'; $btFarbe = $rot }
+                elseif ($btStatus -like 'Bluetooth am PC ist aus*') { $btText = 'Bluetooth: am PC aus'; $btFarbe = $orange }
+                elseif ($btStatus -like 'Kein Bluetooth am PC*') { $btText = 'Bluetooth: fehlt am PC'; $btFarbe = $rot }
+                elseif ($btStatus -like 'Fehler:*') { $btText = 'Bluetooth: St' + [char]0x00F6 + 'rung'; $btFarbe = $orange }
+                else {
+                    # "App nicht erreichbar" ist der Normalfall, solange die App auf dem Handy zu ist
+                    $btText = 'Bluetooth: bereit'
+                    $btTipp = 'Bluetooth ist bereit. Abgeglichen wird, sobald die App auf dem Handy offen ist.' +
+                        $(if ($btKontakt) { "`r`nLetzter Abgleich: " + $btKontakt.ToString('dd.MM. HH:mm') } else { '' })
+                }
             }
             if (-not (Test-WlanUebertragung)) {
                 $sbHotspot.Text = $btText
