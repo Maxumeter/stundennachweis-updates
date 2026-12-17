@@ -2095,21 +2095,23 @@ th { background: #eef4fa; }
 </table>
 <div class="box"><b>Grundregel:</b> Das Handy hat immer Vorrang. Gibt es f&uuml;r einen Tag Zeiten vom Handy, gelten diese &ndash; auch wenn der PC etwas anderes erfasst hat.</div>
 
-<h2 id="pc">2. Einrichten am PC (einmalig)</h2>
+<h2 id="pc">2. Einrichten am PC (einmalig) &ndash; mit dem Einrichtungsassistenten</h2>
 <ol>
 <li>Die drei Dateien <b>Stundennachweis.exe</b>, <b>Stundennachweis.ps1</b> und <b>version.json</b> in einen festen Ordner legen, z.&nbsp;B. <i>Dokumente\Stundennachweis</i>.</li>
-<li><b>Stundennachweis.exe</b> doppelklicken. Das Programm richtet sich selbst ein: Start beim Anmelden/Entsperren, &Uuml;bertragung offener Tage beim Herunterfahren, Eintrag im Startmen&uuml;.</li>
-<li>Im Fenster <b>Einstellungen</b> mit &bdquo;Durchsuchen &hellip;&ldquo; den Excel-Stundennachweis ausw&auml;hlen, &bdquo;Pr&uuml;fen&ldquo; und &bdquo;Speichern&ldquo;.</li>
-<li>Name, Personalnummer und Projekte tr&auml;gst du nur in der <b>App</b> ein &ndash; der PC &uuml;bernimmt sie beim Abgleich. Am PC gibt es dazu keine Eingabefelder mehr.</li>
+<li><b>Stundennachweis.exe</b> doppelklicken. Das Programm richtet sich selbst ein (Start beim Anmelden/Entsperren, &Uuml;bertragung beim Herunterfahren, Eintrag im Startmen&uuml;) und &ouml;ffnet beim ersten Mal den <b>Einrichtungsassistenten</b>.</li>
+<li>Der Assistent f&uuml;hrt in 8 Schritten durch alles: <b>Willkommen</b> &rarr; <b>Excel-Datei</b> ausw&auml;hlen und pr&uuml;fen &rarr; <b>App aufs Handy</b> (QR-Code mit der Handy-Kamera scannen) &rarr; <b>Verbindung</b> w&auml;hlen (Bluetooth, WLAN/Hotspot oder beides) &rarr; <b>Code</b> aus der App eintragen und <b>Verbindung testen</b> &rarr; <b>Daten aus der App</b> kontrollieren (Name, Personalnummer, Projekte) &rarr; <b>Optionen</b> &rarr; <b>Fertig</b>.</li>
+<li>Den Assistenten kannst du jederzeit wieder &ouml;ffnen: Rechtsklick auf das Uhr-Symbol &rarr; <b>Einrichtungsassistent &hellip;</b>. Einzelne Einstellungen &auml;nderst du wie bisher unter <b>Einstellungen &hellip;</b>.</li>
+<li>Name, Personalnummer und Projekte tr&auml;gst du nur in der <b>App</b> ein &ndash; der PC &uuml;bernimmt sie beim Abgleich.</li>
 </ol>
 <p>Das Programm l&auml;uft danach unsichtbar im Hintergrund. Das <b>Uhr-Symbol</b> unten rechts neben der Uhrzeit (evtl. hinter dem Pfeil <b>^</b>) &ouml;ffnet das Fenster; ein Rechtsklick darauf zeigt das Men&uuml;.</p>
 
-<h2 id="app">3. Einrichten der App (einmalig)</h2>
+<h2 id="app">3. Einrichten der App (einmalig) &ndash; mit dem Einrichtungsassistenten</h2>
+<div class="box"><b>Tipp:</b> Am besten PC-Assistent und App-Assistent gleichzeitig durchgehen &ndash; die Schritte passen zueinander.</div>
 <ol>
-<li>Die Datei <b>Stundennachweis.apk</b> aufs Handy bringen und antippen. Android einmal erlauben, Apps aus dieser Quelle zu installieren.</li>
-<li>Beim ersten Start &ouml;ffnen sich die <b>Einstellungen</b> (Zahnrad unten links): vollst&auml;ndigen Namen und Personalnummer eintragen.</li>
-<li>Unter <b>Projekte</b> mindestens ein Projekt mit Auftragsnummer und Bezeichnung anlegen.</li>
-<li><b>Mit dem PC koppeln:</b> In der App im Zahnrad-Men&uuml; steht der 6-stellige <b>Code f&uuml;r den PC</b>. Am PC: Rechtsklick auf das Uhr-Symbol &rarr; <b>Vom Handy &uuml;bernehmen &hellip;</b> &rarr; Code eintragen &rarr; <b>&Uuml;bernehmen</b>. Das ist nur einmal n&ouml;tig.</li>
+<li>Die App installieren: im PC-Assistenten den <b>QR-Code</b> mit der Handy-Kamera scannen (oder die Datei <b>Stundennachweis.apk</b> anders aufs Handy bringen) und antippen. Android einmal erlauben, Apps aus dieser Quelle zu installieren.</li>
+<li>Beim ersten Start &ouml;ffnet sich der <b>Einrichtungsassistent der App</b> mit 6 Schritten: <b>Willkommen</b> &rarr; <b>Name und Personalnummer</b> &rarr; <b>Verbindung</b> (Bluetooth erlauben und einschalten, Handy mit dem PC koppeln oder WLAN w&auml;hlen) &rarr; <b>Code f&uuml;r den PC</b> (diesen Code tippst du im PC-Assistenten ein; die App zeigt gr&uuml;n &bdquo;Mit dem PC verbunden&ldquo;, sobald es geklappt hat) &rarr; <b>Projekte</b> anlegen bzw. die aus Excel &uuml;bernommenen pr&uuml;fen &rarr; <b>Fertig</b> (mit Knopf &bdquo;Sicherung speichern&ldquo;).</li>
+<li>W&auml;hrend der Einrichtung die App <b>offen lassen</b> &ndash; nur dann kann der PC sie erreichen.</li>
+<li>Den Assistenten kannst du jederzeit wieder &ouml;ffnen: Zahnrad unten links &rarr; <b>Einrichtungsassistent &hellip;</b>.</li>
 </ol>
 
 <h2 id="buero">4. Ein Tag im B&uuml;ro</h2>
@@ -2194,6 +2196,317 @@ th { background: #eef4fa; }
 <div class="warn">Zum Feierabend in der App <b>GEHEN</b> tippen &ndash; der PC erfasst selbst keine Zeiten.</div>
 </body></html>
 '@
+
+# ---------------------------------------------------------------- Einrichtungsassistent (Hilfsfunktionen)
+
+function Txt([string]$s) {
+    # Umlaute als Platzhalter, damit diese Datei reines ASCII bleibt (Windows PowerShell 5.1 liest sie sonst falsch)
+    $ersatz = @(
+        @('{ae}', 0x00E4), @('{oe}', 0x00F6), @('{ue}', 0x00FC), @('{Ae}', 0x00C4), @('{Oe}', 0x00D6), @('{Ue}', 0x00DC),
+        @('{ss}', 0x00DF), @('{-}', 0x2013), @('{.}', 0x2026), @('{->}', 0x2192), @('{*}', 0x2022), @('{ok}', 0x2714))
+    foreach ($e in $ersatz) { $s = $s.Replace([string]$e[0], [string][char][int]$e[1]) }
+    return $s
+}
+
+$AppDownload = 'https://raw.githubusercontent.com/maxumeter/stundennachweis-updates/main/app/Stundennachweis.apk'
+
+$QrCodeQuelle = @'
+using System;
+using System.Collections.Generic;
+using System.Text;
+namespace Stundennachweis {
+    // QR-Code (Byte-Modus, Fehlerkorrektur M, Version 1-10) - nach dem Verfahren der ISO 18004.
+    public static class QrCode {
+        static readonly int[] EccJeBlock = { -1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26 };
+        static readonly int[] Bloecke = { -1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5 };
+
+        public static bool[,] Erzeuge(string text) {
+            byte[] daten = Encoding.UTF8.GetBytes(text);
+            int ver = 1;
+            for (; ver <= 10; ver++) {
+                int laengeBits = ver <= 9 ? 8 : 16;
+                if (4 + laengeBits + daten.Length * 8 <= DatenCodewoerter(ver) * 8) break;
+            }
+            if (ver > 10) throw new ArgumentException("Text zu lang fuer den QR-Code");
+            List<bool> bits = new List<bool>();
+            Haenge(bits, 4, 4);
+            Haenge(bits, daten.Length, ver <= 9 ? 8 : 16);
+            foreach (byte b in daten) Haenge(bits, b, 8);
+            int kapazitaet = DatenCodewoerter(ver) * 8;
+            Haenge(bits, 0, Math.Min(4, kapazitaet - bits.Count));
+            Haenge(bits, 0, (8 - bits.Count % 8) % 8);
+            for (int pad = 0xEC; bits.Count < kapazitaet; pad ^= 0xEC ^ 0x11) Haenge(bits, pad, 8);
+            byte[] cw = new byte[bits.Count / 8];
+            for (int i = 0; i < bits.Count; i++) if (bits[i]) cw[i >> 3] |= (byte)(1 << (7 - (i & 7)));
+            byte[] alle = EccUndVerschraenken(cw, ver);
+
+            int groesse = ver * 4 + 17;
+            bool[,] m = new bool[groesse, groesse];     // [y, x]
+            bool[,] fn = new bool[groesse, groesse];
+            Funktionsmuster(m, fn, ver, groesse);
+            Codewoerter(m, fn, alle, groesse);
+            int besteMaske = 0; long bester = long.MaxValue;
+            for (int maske = 0; maske < 8; maske++) {
+                Maske(m, fn, maske, groesse);
+                Formatbits(m, fn, maske, groesse);
+                long p = Strafe(m, groesse);
+                if (p < bester) { bester = p; besteMaske = maske; }
+                Maske(m, fn, maske, groesse);   // zuruecknehmen (XOR)
+            }
+            Maske(m, fn, besteMaske, groesse);
+            Formatbits(m, fn, besteMaske, groesse);
+            return m;
+        }
+
+        static void Haenge(List<bool> bits, int wert, int anzahl) {
+            for (int i = anzahl - 1; i >= 0; i--) bits.Add(((wert >> i) & 1) != 0);
+        }
+
+        static int RohModule(int ver) {
+            int r = (16 * ver + 128) * ver + 64;
+            if (ver >= 2) {
+                int n = ver / 7 + 2;
+                r -= (25 * n - 10) * n - 55;
+                if (ver >= 7) r -= 36;
+            }
+            return r;
+        }
+
+        static int DatenCodewoerter(int ver) { return RohModule(ver) / 8 - EccJeBlock[ver] * Bloecke[ver]; }
+
+        static byte[] EccUndVerschraenken(byte[] daten, int ver) {
+            int nBloecke = Bloecke[ver], eccLen = EccJeBlock[ver];
+            int roh = RohModule(ver) / 8;
+            int kurze = nBloecke - roh % nBloecke;
+            int kurzLen = roh / nBloecke;
+            byte[] teiler = RsTeiler(eccLen);
+            List<byte[]> bloecke = new List<byte[]>();
+            for (int i = 0, k = 0; i < nBloecke; i++) {
+                int len = kurzLen - eccLen + (i < kurze ? 0 : 1);
+                byte[] dat = new byte[len];
+                Array.Copy(daten, k, dat, 0, len);
+                k += len;
+                byte[] ecc = RsRest(dat, teiler);
+                byte[] block = new byte[kurzLen + 1];
+                Array.Copy(dat, 0, block, 0, len);
+                Array.Copy(ecc, 0, block, block.Length - eccLen, eccLen);
+                bloecke.Add(block);
+            }
+            List<byte> erg = new List<byte>();
+            for (int i = 0; i < bloecke[0].Length; i++)
+                for (int j = 0; j < bloecke.Count; j++)
+                    if (i != kurzLen - eccLen || j >= kurze) erg.Add(bloecke[j][i]);
+            return erg.ToArray();
+        }
+
+        static int Mal(int x, int y) {
+            int z = 0;
+            for (int i = 7; i >= 0; i--) {
+                z = (z << 1) ^ ((z >> 7) * 0x11D);
+                z ^= ((y >> i) & 1) * x;
+            }
+            return z;
+        }
+
+        static byte[] RsTeiler(int grad) {
+            byte[] r = new byte[grad];
+            r[grad - 1] = 1;
+            int wurzel = 1;
+            for (int i = 0; i < grad; i++) {
+                for (int j = 0; j < r.Length; j++) {
+                    r[j] = (byte)Mal(r[j], wurzel);
+                    if (j + 1 < r.Length) r[j] ^= r[j + 1];
+                }
+                wurzel = Mal(wurzel, 2);
+            }
+            return r;
+        }
+
+        static byte[] RsRest(byte[] daten, byte[] teiler) {
+            byte[] r = new byte[teiler.Length];
+            foreach (byte b in daten) {
+                int f = b ^ r[0];
+                Array.Copy(r, 1, r, 0, r.Length - 1);
+                r[r.Length - 1] = 0;
+                for (int i = 0; i < r.Length; i++) r[i] ^= (byte)Mal(teiler[i], f);
+            }
+            return r;
+        }
+
+        static void Setze(bool[,] m, bool[,] fn, int x, int y, bool dunkel) { m[y, x] = dunkel; fn[y, x] = true; }
+
+        static void Funktionsmuster(bool[,] m, bool[,] fn, int ver, int g) {
+            for (int i = 0; i < g; i++) { Setze(m, fn, 6, i, i % 2 == 0); Setze(m, fn, i, 6, i % 2 == 0); }
+            int[][] finder = { new[] { 3, 3 }, new[] { g - 4, 3 }, new[] { 3, g - 4 } };
+            foreach (int[] p in finder)
+                for (int dy = -4; dy <= 4; dy++)
+                    for (int dx = -4; dx <= 4; dx++) {
+                        int d = Math.Max(Math.Abs(dx), Math.Abs(dy));
+                        int xx = p[0] + dx, yy = p[1] + dy;
+                        if (xx >= 0 && xx < g && yy >= 0 && yy < g) Setze(m, fn, xx, yy, d != 2 && d != 4);
+                    }
+            int[] pos = Ausrichtung(ver, g);
+            int n = pos.Length;
+            for (int i = 0; i < n; i++)
+                for (int j = 0; j < n; j++) {
+                    if ((i == 0 && j == 0) || (i == 0 && j == n - 1) || (i == n - 1 && j == 0)) continue;
+                    for (int dy = -2; dy <= 2; dy++)
+                        for (int dx = -2; dx <= 2; dx++)
+                            Setze(m, fn, pos[i] + dx, pos[j] + dy, Math.Max(Math.Abs(dx), Math.Abs(dy)) != 1);
+                }
+            Formatbits(m, fn, 0, g);
+            if (ver >= 7) {
+                int rest = ver;
+                for (int i = 0; i < 12; i++) rest = (rest << 1) ^ ((rest >> 11) * 0x1F25);
+                int bits = ver << 12 | rest;
+                for (int i = 0; i < 18; i++) {
+                    bool b = ((bits >> i) & 1) != 0;
+                    int a = g - 11 + i % 3, c = i / 3;
+                    Setze(m, fn, a, c, b);
+                    Setze(m, fn, c, a, b);
+                }
+            }
+        }
+
+        static int[] Ausrichtung(int ver, int g) {
+            if (ver == 1) return new int[0];
+            int n = ver / 7 + 2;
+            int schritt = (ver * 8 + n * 3 + 5) / (n * 4 - 4) * 2;
+            int[] r = new int[n];
+            r[0] = 6;
+            for (int i = n - 1, p = g - 7; i >= 1; i--, p -= schritt) r[i] = p;
+            return r;
+        }
+
+        static void Formatbits(bool[,] m, bool[,] fn, int maske, int g) {
+            int daten = 0 << 3 | maske;   // Fehlerkorrektur M = 00
+            int rest = daten;
+            for (int i = 0; i < 10; i++) rest = (rest << 1) ^ ((rest >> 9) * 0x537);
+            int bits = (daten << 10 | rest) ^ 0x5412;
+            for (int i = 0; i <= 5; i++) Setze(m, fn, 8, i, Bit(bits, i));
+            Setze(m, fn, 8, 7, Bit(bits, 6));
+            Setze(m, fn, 8, 8, Bit(bits, 7));
+            Setze(m, fn, 7, 8, Bit(bits, 8));
+            for (int i = 9; i < 15; i++) Setze(m, fn, 14 - i, 8, Bit(bits, i));
+            for (int i = 0; i < 8; i++) Setze(m, fn, g - 1 - i, 8, Bit(bits, i));
+            for (int i = 8; i < 15; i++) Setze(m, fn, 8, g - 15 + i, Bit(bits, i));
+            Setze(m, fn, 8, g - 8, true);
+        }
+
+        static bool Bit(int x, int i) { return ((x >> i) & 1) != 0; }
+
+        static void Codewoerter(bool[,] m, bool[,] fn, byte[] daten, int g) {
+            int i = 0;
+            for (int rechts = g - 1; rechts >= 1; rechts -= 2) {
+                if (rechts == 6) rechts = 5;
+                for (int v = 0; v < g; v++)
+                    for (int j = 0; j < 2; j++) {
+                        int x = rechts - j;
+                        bool hoch = ((rechts + 1) & 2) == 0;
+                        int y = hoch ? g - 1 - v : v;
+                        if (!fn[y, x] && i < daten.Length * 8) {
+                            m[y, x] = Bit(daten[i >> 3], 7 - (i & 7));
+                            i++;
+                        }
+                    }
+            }
+        }
+
+        static void Maske(bool[,] m, bool[,] fn, int maske, int g) {
+            for (int y = 0; y < g; y++)
+                for (int x = 0; x < g; x++) {
+                    bool inv;
+                    switch (maske) {
+                        case 0: inv = (x + y) % 2 == 0; break;
+                        case 1: inv = y % 2 == 0; break;
+                        case 2: inv = x % 3 == 0; break;
+                        case 3: inv = (x + y) % 3 == 0; break;
+                        case 4: inv = (x / 3 + y / 2) % 2 == 0; break;
+                        case 5: inv = x * y % 2 + x * y % 3 == 0; break;
+                        case 6: inv = (x * y % 2 + x * y % 3) % 2 == 0; break;
+                        default: inv = ((x + y) % 2 + x * y % 3) % 2 == 0; break;
+                    }
+                    if (inv && !fn[y, x]) m[y, x] = !m[y, x];
+                }
+        }
+
+        // Bewertung nach den vier Regeln der Norm (vereinfachte Regel 3)
+        static long Strafe(bool[,] m, int g) {
+            long p = 0;
+            for (int richtung = 0; richtung < 2; richtung++)
+                for (int a = 0; a < g; a++) {
+                    int lauf = 1;
+                    for (int b = 1; b < g; b++) {
+                        bool c = richtung == 0 ? m[a, b] : m[b, a];
+                        bool vor = richtung == 0 ? m[a, b - 1] : m[b - 1, a];
+                        if (c == vor) { lauf++; if (lauf == 5) p += 3; else if (lauf > 5) p++; }
+                        else lauf = 1;
+                    }
+                    for (int b = 0; b + 7 <= g; b++) {
+                        bool[] s = new bool[7];
+                        for (int k = 0; k < 7; k++) s[k] = richtung == 0 ? m[a, b + k] : m[b + k, a];
+                        if (s[0] && !s[1] && s[2] && s[3] && s[4] && !s[5] && s[6]) {
+                            bool linksHell = true, rechtsHell = true;
+                            for (int k = 1; k <= 4; k++) {
+                                int l = b - k, r = b + 6 + k;
+                                if (l >= 0 && (richtung == 0 ? m[a, l] : m[l, a])) linksHell = false;
+                                if (r < g && (richtung == 0 ? m[a, r] : m[r, a])) rechtsHell = false;
+                            }
+                            if (linksHell || rechtsHell) p += 40;
+                        }
+                    }
+                }
+            for (int y = 0; y + 1 < g; y++)
+                for (int x = 0; x + 1 < g; x++) {
+                    bool c = m[y, x];
+                    if (c == m[y, x + 1] && c == m[y + 1, x] && c == m[y + 1, x + 1]) p += 3;
+                }
+            int dunkel = 0;
+            foreach (bool c in m) if (c) dunkel++;
+            int gesamt = g * g;
+            int k2 = (Math.Abs(dunkel * 20 - gesamt * 10) + gesamt - 1) / gesamt - 1;
+            p += Math.Max(0, k2) * 10;
+            return p;
+        }
+    }
+}
+'@
+
+function New-QrBild([string]$Text, [int]$Kante = 220) {
+    # QR-Code als Bild (schwarz auf weiss, mit Ruhezone) - z. B. fuer den Download-Link der App
+    if (-not ('Stundennachweis.QrCode' -as [type])) { Add-Type -TypeDefinition $QrCodeQuelle -Language CSharp }
+    $m = [Stundennachweis.QrCode]::Erzeuge($Text)
+    $g = $m.GetLength(0)
+    $module = $g + 8
+    $s = [math]::Max(1, [math]::Floor($Kante / $module))
+    $bild = New-Object System.Drawing.Bitmap(($module * $s), ($module * $s))
+    $gr = [System.Drawing.Graphics]::FromImage($bild)
+    $gr.Clear([System.Drawing.Color]::White)
+    for ($y = 0; $y -lt $g; $y++) {
+        for ($x = 0; $x -lt $g; $x++) {
+            if ($m[$y, $x]) { $gr.FillRectangle([System.Drawing.Brushes]::Black, (($x + 4) * $s), (($y + 4) * $s), $s, $s) }
+        }
+    }
+    $gr.Dispose()
+    return $bild
+}
+
+function Get-GekoppelteGeraete {
+    # Namen der mit Windows gekoppelten Bluetooth-Geraete (fuer den Assistenten)
+    try {
+        Import-BtTypen
+        $sel = [Windows.Devices.Bluetooth.BluetoothDevice]::GetDeviceSelectorFromPairingState($true)
+        $liste = Invoke-BtWarten ([Windows.Devices.Enumeration.DeviceInformation]::FindAllAsync($sel)) ([Windows.Devices.Enumeration.DeviceInformationCollection]) 10000
+        return @($liste | ForEach-Object { [string]$_.Name } | Where-Object { $_ })
+    } catch {
+        return $null   # unbekannt (z. B. kein Bluetooth am PC)
+    }
+}
+
+function Test-EinrichtungFertig {
+    $fe = Get-FensterEinst
+    return [bool]($fe.Optionen.ContainsKey('EinrichtungFertig') -and $fe.Optionen['EinrichtungFertig'])
+}
 
 function Show-Anleitung {
     # Eigenes Fenster mit der Anleitung (PC-Programm und Handy-App). Nur ein Fenster gleichzeitig.
@@ -3559,11 +3872,539 @@ function Start-App([string]$Modus) {
             $ef.Show(); $ef.BringToFront(); $ef.Activate()
         }
 
+        # ---------------- Einrichtungsassistent (Erstinbetriebnahme, Schritt fuer Schritt mit der App)
+        $wzForm = New-Object System.Windows.Forms.Form
+        $wzForm.Text = 'Stundennachweis - Einrichtungsassistent'
+        $wzForm.FormBorderStyle = 'FixedDialog'
+        $wzForm.MaximizeBox = $false; $wzForm.MinimizeBox = $true
+        $wzForm.StartPosition = 'CenterScreen'
+        $wzForm.Font = New-Object System.Drawing.Font('Segoe UI', 10)
+        $wzForm.ClientSize = New-Object System.Drawing.Size(660, 540)
+        $wzForm.Icon = $symbol
+        $wzForm.BackColor = [System.Drawing.Color]::White
+
+        $wzTitel = New-Object System.Windows.Forms.Label
+        $wzTitel.Location = New-Object System.Drawing.Point(20, 14)
+        $wzTitel.Size = New-Object System.Drawing.Size(470, 30)
+        $wzTitel.Font = New-Object System.Drawing.Font('Segoe UI', 14, [System.Drawing.FontStyle]::Bold)
+        $wzTitel.ForeColor = [System.Drawing.Color]::FromArgb(0, 84, 147)
+        $wzSchritt = New-Object System.Windows.Forms.Label
+        $wzSchritt.Location = New-Object System.Drawing.Point(490, 20)
+        $wzSchritt.Size = New-Object System.Drawing.Size(150, 22)
+        $wzSchritt.TextAlign = 'MiddleRight'
+        $wzSchritt.ForeColor = [System.Drawing.SystemColors]::GrayText
+        $wzLinie = New-Object System.Windows.Forms.Label
+        $wzLinie.BorderStyle = 'Fixed3D'
+        $wzLinie.Location = New-Object System.Drawing.Point(20, 50)
+        $wzLinie.Size = New-Object System.Drawing.Size(620, 2)
+        $wzUnten = New-Object System.Windows.Forms.Panel
+        $wzUnten.Location = New-Object System.Drawing.Point(0, 484)
+        $wzUnten.Size = New-Object System.Drawing.Size(660, 56)
+        $wzUnten.BackColor = [System.Drawing.SystemColors]::Control
+        $wzZurueck = New-Object System.Windows.Forms.Button
+        $wzZurueck.Text = Txt '< Zur{ue}ck'
+        $wzZurueck.Location = New-Object System.Drawing.Point(318, 12)
+        $wzZurueck.Size = New-Object System.Drawing.Size(100, 32)
+        $wzWeiter = New-Object System.Windows.Forms.Button
+        $wzWeiter.Text = 'Weiter >'
+        $wzWeiter.Location = New-Object System.Drawing.Point(424, 12)
+        $wzWeiter.Size = New-Object System.Drawing.Size(110, 32)
+        $wzWeiter.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
+        $wzAbbrechen = New-Object System.Windows.Forms.Button
+        $wzAbbrechen.Text = 'Abbrechen'
+        $wzAbbrechen.Location = New-Object System.Drawing.Point(540, 12)
+        $wzAbbrechen.Size = New-Object System.Drawing.Size(100, 32)
+        $wzUnten.Controls.AddRange(@($wzZurueck, $wzWeiter, $wzAbbrechen))
+        $wzForm.Controls.AddRange(@($wzTitel, $wzSchritt, $wzLinie, $wzUnten))
+        $wzForm.AcceptButton = $wzWeiter
+
+        # Bausteine fuer die Seiten
+        function New-WzSeite {
+            $p = New-Object System.Windows.Forms.Panel
+            $p.Location = New-Object System.Drawing.Point(20, 62)
+            $p.Size = New-Object System.Drawing.Size(620, 414)
+            $p.Visible = $false
+            $wzForm.Controls.Add($p)
+            return $p
+        }
+        function New-WzText($Seite, [string]$Text, [int]$Y, [int]$Hoehe = 0, [int]$X = 0, [int]$Breite = 620) {
+            $l = New-Object System.Windows.Forms.Label
+            $l.Text = Txt $Text
+            $l.Location = New-Object System.Drawing.Point($X, $Y)
+            if ($Hoehe -gt 0) { $l.Size = New-Object System.Drawing.Size($Breite, $Hoehe) }
+            else { $l.MaximumSize = New-Object System.Drawing.Size($Breite, 0); $l.AutoSize = $true }
+            $Seite.Controls.Add($l)
+            return $l
+        }
+        function New-WzKnopf($Seite, [string]$Text, [int]$X, [int]$Y, [int]$Breite = 200) {
+            $b = New-Object System.Windows.Forms.Button
+            $b.Text = Txt $Text
+            $b.Location = New-Object System.Drawing.Point($X, $Y)
+            $b.Size = New-Object System.Drawing.Size($Breite, 32)
+            $b.BackColor = [System.Drawing.SystemColors]::Control
+            $Seite.Controls.Add($b)
+            return $b
+        }
+        $wzGruen = [System.Drawing.Color]::DarkGreen
+        $wzRot = [System.Drawing.Color]::DarkRed
+        $wzGrau = [System.Drawing.SystemColors]::GrayText
+
+        # --- Seite 1: Willkommen
+        $wzS1 = New-WzSeite
+        [void](New-WzText $wzS1 ('Dieser Assistent richtet das PC-Programm und die Handy-App gemeinsam ein. ' +
+            'Er f{ue}hrt dich in wenigen Schritten durch alles N{oe}tige:') 6)
+        [void](New-WzText $wzS1 ("{*}  die Excel-Datei (dein Stundennachweis) ausw{ae}hlen`r`n" +
+            "{*}  die App aufs Handy holen`r`n" +
+            "{*}  Handy und PC verbinden (Bluetooth oder WLAN)`r`n" +
+            "{*}  den Code aus der App eintragen und die Verbindung testen`r`n" +
+            "{*}  Name, Personalnummer und Projekte aus der App {ue}bernehmen`r`n" +
+            "{*}  ein paar Einstellungen") 62 150 16 600)
+        [void](New-WzText $wzS1 ('Nimm dazu dein Android-Handy zur Hand. In der App l{ae}uft ein passender Assistent ' +
+            '{-} beide gehen Schritt f{ue}r Schritt zusammen vor. Du kannst jederzeit zur{ue}ck oder abbrechen und ' +
+            'den Assistenten sp{ae}ter wieder starten (Rechtsklick auf das Uhr-Symbol {->} Einrichtungsassistent).') 226)
+
+        # --- Seite 2: Excel-Datei
+        $wzS2 = New-WzSeite
+        [void](New-WzText $wzS2 'In welche Excel-Datei sollen die Zeiten eingetragen werden? W{ae}hle deinen Stundennachweis aus (gern auch auf einem Netzlaufwerk).' 6)
+        $wzPfad = New-Object System.Windows.Forms.TextBox
+        $wzPfad.Location = New-Object System.Drawing.Point(0, 62)
+        $wzPfad.Width = 480
+        $wzS2.Controls.Add($wzPfad)
+        $wzSuchen = New-WzKnopf $wzS2 'Durchsuchen {.}' 490 59 130
+        $wzJahr = New-Object System.Windows.Forms.CheckBox
+        $wzJahr.Text = Txt 'Jedes Jahr eigene Datei (Jahreszahl im Pfad wird automatisch angepasst)'
+        $wzJahr.Location = New-Object System.Drawing.Point(0, 96)
+        $wzJahr.AutoSize = $true
+        $wzS2.Controls.Add($wzJahr)
+        $wzPruefen = New-WzKnopf $wzS2 'Datei pr{ue}fen' 0 130 160
+        $wzExcelInfo = New-WzText $wzS2 '' 172 230
+        $wzVorlage = {
+            $pf = $wzPfad.Text.Trim().Trim('"')
+            if ($wzJahr.Checked -and $pf -match '(20\d{2})') {
+                $jahrImPfad = $Matches[1]
+                if ($pf.Contains([string](Get-Date).Year)) { $jahrImPfad = [string](Get-Date).Year }
+                return $pf.Replace($jahrImPfad, '{Jahr}')
+            }
+            return $pf
+        }
+        $wzZeigePfad = {
+            $v = & $wzVorlage
+            if (-not $v) { $wzExcelInfo.ForeColor = $wzGrau; $wzExcelInfo.Text = Txt 'Noch keine Datei ausgew{ae}hlt.'; return }
+            $aufg = $v.Replace('{Jahr}', [string](Get-Date).Year)
+            if (Test-Path -LiteralPath $aufg) { $wzExcelInfo.ForeColor = $wzGruen; $wzExcelInfo.Text = (Txt "Datei gefunden:`r`n") + $aufg + (Txt "`r`n`r`nMit `"Datei pr{ue}fen`" kannst du nachsehen, ob Monatsblatt und Spalte f{ue}r heute gefunden werden.") }
+            else { $wzExcelInfo.ForeColor = $wzRot; $wzExcelInfo.Text = "Datei NICHT gefunden:`r`n" + $aufg + "`r`n(Netzlaufwerk verbunden? Pfad richtig?)" }
+        }
+        $wzPfad.Add_TextChanged({ & $wzZeigePfad })
+        $wzJahr.Add_CheckedChanged({ & $wzZeigePfad })
+        $wzSuchen.Add_Click({
+            $dlg = New-Object System.Windows.Forms.OpenFileDialog
+            $dlg.Title = Txt 'Stundennachweis ausw{ae}hlen'
+            $dlg.Filter = 'Excel-Dateien (*.xlsx;*.xlsm;*.xls)|*.xlsx;*.xlsm;*.xls|Alle Dateien (*.*)|*.*'
+            $akt = $wzPfad.Text.Trim().Trim('"')
+            try { if ($akt -and (Test-Path -LiteralPath (Split-Path $akt -Parent))) { $dlg.InitialDirectory = Split-Path $akt -Parent } } catch { }
+            if ($dlg.ShowDialog($wzForm) -eq [System.Windows.Forms.DialogResult]::OK) {
+                $wzPfad.Text = $dlg.FileName
+                $wzJahr.Checked = ($dlg.FileName -match '20\d{2}')
+            }
+        })
+        $wzPruefen.Add_Click({
+            $aufg = (& $wzVorlage).Replace('{Jahr}', [string](Get-Date).Year)
+            if (-not $aufg) { & $wzZeigePfad; return }
+            $wzExcelInfo.ForeColor = [System.Drawing.SystemColors]::ControlText
+            $wzExcelInfo.Text = Txt 'Pr{ue}fe die Datei {.}'
+            $wzForm.Cursor = [System.Windows.Forms.Cursors]::WaitCursor
+            [System.Windows.Forms.Application]::DoEvents()
+            $sitz = $null
+            try {
+                $sitz = Open-Mappe $aufg
+                $hP = (Get-Date).Date
+                $bl = Get-Blatt $sitz.Mappe $hP
+                [void](Find-Spalte $bl $hP)
+                $pj = @()
+                for ($r = $Z_PROJEKT_VON; $r -le $Z_PROJEKT_BIS; $r++) {
+                    $a = ([string]$bl.Cells.Item($r, 1).Value2).Trim(); $b = ([string]$bl.Cells.Item($r, 2).Value2).Trim()
+                    if ($a) { $pj += $(if ($b) { "$a ($b)" } else { $a }) }
+                }
+                $wzExcelInfo.ForeColor = $wzGruen
+                $wzExcelInfo.Text = (Txt "{ok} Passt: Blatt '") + $bl.Name + (Txt "', Spalte f{ue}r heute gefunden.`r`n") +
+                    'Personalnr. (E1): ' + [string]$bl.Range('E1').Text + '   Name (J1): ' + [string]$bl.Range('J1').Text + "`r`n" +
+                    $(if ($pj.Count -gt 0) { (Txt 'Projekte in diesem Monat (gehen sp{ae}ter in die App): ') + ($pj -join ', ') } else { 'Noch keine Projekte im Monatsblatt.' })
+            } catch {
+                $wzExcelInfo.ForeColor = $wzRot
+                $wzExcelInfo.Text = 'Passt nicht: ' + $_.Exception.Message
+            } finally {
+                try { Close-Mappe $sitz $false } catch { }
+                $wzForm.Cursor = [System.Windows.Forms.Cursors]::Default
+            }
+        })
+
+        # --- Seite 3: App aufs Handy
+        $wzS3 = New-WzSeite
+        $wzQr = New-Object System.Windows.Forms.PictureBox
+        $wzQr.Location = New-Object System.Drawing.Point(0, 6)
+        $wzQr.Size = New-Object System.Drawing.Size(230, 230)
+        $wzQr.SizeMode = 'CenterImage'
+        $wzS3.Controls.Add($wzQr)
+        [void](New-WzText $wzS3 ("1.  Mit der Kamera des Handys diesen QR-Code scannen und den Link {oe}ffnen {-} die App wird heruntergeladen.`r`n`r`n" +
+            "2.  Die heruntergeladene Datei antippen und installieren. Fragt Android nach {Ue}Unbekannte Apps installieren{Ue}, das f{ue}r den Browser erlauben.`r`n`r`n" +
+            "3.  Die App {oe}ffnen. Beim ersten Start beginnt dort der Einrichtungsassistent. Name und Personalnummer eintragen und dann hier weitermachen.").Replace('{Ue}', '"') 6 0 250 370)
+        [void](New-WzText $wzS3 'App schon installiert? Dann in der App: Zahnrad (unten links) {->} Einrichtungsassistent.' 250)
+        $wzLink = New-Object System.Windows.Forms.TextBox
+        $wzLink.ReadOnly = $true
+        $wzLink.Text = $AppDownload
+        $wzLink.Location = New-Object System.Drawing.Point(0, 300)
+        $wzLink.Width = 490
+        $wzS3.Controls.Add($wzLink)
+        $wzKopieren = New-WzKnopf $wzS3 'Link kopieren' 500 297 120
+        $wzKopieren.Add_Click({ try { [System.Windows.Forms.Clipboard]::SetText($AppDownload) } catch { } })
+        [void](New-WzText $wzS3 'Kein QR-Scanner? Den Link auch per E-Mail oder Messenger ans Handy schicken.' 334)
+
+        # --- Seite 4: Verbindung
+        $wzS4 = New-WzSeite
+        [void](New-WzText $wzS4 'Wie soll das Handy die Zeiten an den PC geben?' 6)
+        $wzRbBt = New-Object System.Windows.Forms.RadioButton
+        $wzRbBt.Text = Txt 'Bluetooth (empfohlen {-} kein WLAN n{oe}tig, Handy und PC werden einmal gekoppelt)'
+        $wzRbBt.Location = New-Object System.Drawing.Point(0, 32); $wzRbBt.AutoSize = $true
+        $wzRbWlan = New-Object System.Windows.Forms.RadioButton
+        $wzRbWlan.Text = 'WLAN (Hotspot dieses PCs oder dasselbe WLAN)'
+        $wzRbWlan.Location = New-Object System.Drawing.Point(0, 56); $wzRbWlan.AutoSize = $true
+        $wzRbBeide = New-Object System.Windows.Forms.RadioButton
+        $wzRbBeide.Text = 'Beides (erst WLAN, sonst Bluetooth)'
+        $wzRbBeide.Location = New-Object System.Drawing.Point(0, 80); $wzRbBeide.AutoSize = $true
+        $wzS4.Controls.AddRange(@($wzRbBt, $wzRbWlan, $wzRbBeide))
+        $wzBtBox = New-Object System.Windows.Forms.GroupBox
+        $wzBtBox.Text = 'Bluetooth koppeln (nur einmal)'
+        $wzBtBox.Location = New-Object System.Drawing.Point(0, 112)
+        $wzBtBox.Size = New-Object System.Drawing.Size(620, 186)
+        $wzS4.Controls.Add($wzBtBox)
+        [void](New-WzText $wzBtBox ("1.  In der App im Assistenten Bluetooth einschalten (und die Berechtigung erlauben).`r`n" +
+            "2.  Hier {Ue}Bluetooth-Einstellungen {oe}ffnen{Ue} {->} {Ue}Ger{ae}t hinzuf{ue}gen{Ue} {->} {Ue}Bluetooth{Ue} {->} dein Handy ausw{ae}hlen.`r`n" +
+            "3.  Auf PC und Handy den angezeigten Kopplungscode best{ae}tigen.").Replace('{Ue}', '"') 24 76 10 600)
+        $wzBtEinst = New-WzKnopf $wzBtBox 'Bluetooth-Einstellungen {oe}ffnen' 10 104 230
+        $wzBtPruefen = New-WzKnopf $wzBtBox 'Gekoppelte Ger{ae}te pr{ue}fen' 250 104 210
+        $wzBtListe = New-WzText $wzBtBox '' 144 36 10 600
+        $wzWlanBox = New-Object System.Windows.Forms.GroupBox
+        $wzWlanBox.Text = 'WLAN'
+        $wzWlanBox.Location = New-Object System.Drawing.Point(0, 306)
+        $wzWlanBox.Size = New-Object System.Drawing.Size(620, 104)
+        $wzS4.Controls.Add($wzWlanBox)
+        [void](New-WzText $wzWlanBox 'Das Handy muss im selben WLAN sein {-} am einfachsten im Hotspot dieses PCs:' 24 22 10 600)
+        $wzHotspot = New-WzKnopf $wzWlanBox 'Hotspot einschalten' 10 48 180
+        $wzHotspotInfo = New-WzText $wzWlanBox '' 46 52 200 410
+        $wzVerbAnzeige = {
+            $wzBtBox.Enabled = -not $wzRbWlan.Checked
+            $wzWlanBox.Enabled = -not $wzRbBt.Checked
+        }
+        foreach ($rb in $wzRbBt, $wzRbWlan, $wzRbBeide) { $rb.Add_CheckedChanged({ & $wzVerbAnzeige }) }
+        $wzBtEinst.Add_Click({ try { Start-Process 'ms-settings:bluetooth' } catch { } })
+        $wzBtPruefen.Add_Click({
+            $wzForm.Cursor = [System.Windows.Forms.Cursors]::WaitCursor
+            $namen = Get-GekoppelteGeraete
+            $wzForm.Cursor = [System.Windows.Forms.Cursors]::Default
+            if ($null -eq $namen) { $wzBtListe.ForeColor = $wzRot; $wzBtListe.Text = Txt 'Bluetooth am PC nicht gefunden oder ausgeschaltet.' }
+            elseif ($namen.Count -eq 0) { $wzBtListe.ForeColor = $wzRot; $wzBtListe.Text = Txt 'Noch kein Ger{ae}t gekoppelt.' }
+            else { $wzBtListe.ForeColor = $wzGruen; $wzBtListe.Text = (Txt '{ok} Gekoppelt: ') + ($namen -join ', ') }
+        })
+        $wzHotspot.Add_Click({
+            $wzHotspotInfo.ForeColor = $wzGrau
+            $wzHotspotInfo.Text = Txt 'Schalte den Hotspot ein {.}'
+            [System.Windows.Forms.Application]::DoEvents()
+            try {
+                $hs = Start-PcHotspot
+                $wzHotspotInfo.ForeColor = $wzGruen
+                $wzHotspotInfo.Text = "WLAN-Name: $($hs.Ssid)`r`nPasswort: $($hs.Passwort)"
+            } catch {
+                $wzHotspotInfo.ForeColor = $wzRot
+                $wzHotspotInfo.Text = (Txt 'Hat nicht geklappt: ') + $_.Exception.Message
+            }
+        })
+
+        # --- Seite 5: Code und Verbindungstest
+        $wzS5 = New-WzSeite
+        [void](New-WzText $wzS5 ('Im App-Assistenten steht jetzt der 6-stellige Code f{ue}r den PC. Trage ihn hier ein und klicke auf ' +
+            '"Verbindung testen". Die App muss dabei auf dem Handy ge{oe}ffnet bleiben.') 6)
+        [void](New-WzText $wzS5 'Code aus der App:' 70 0 0 160)
+        $wzCode = New-Object System.Windows.Forms.TextBox
+        $wzCode.Location = New-Object System.Drawing.Point(160, 64)
+        $wzCode.Width = 140
+        $wzCode.MaxLength = 6
+        $wzCode.Font = New-Object System.Drawing.Font('Segoe UI', 16, [System.Drawing.FontStyle]::Bold)
+        $wzCode.TextAlign = 'Center'
+        $wzS5.Controls.Add($wzCode)
+        $wzTesten = New-WzKnopf $wzS5 'Verbindung testen' 320 66 200
+        $wzTesten.Font = New-Object System.Drawing.Font('Segoe UI', 10, [System.Drawing.FontStyle]::Bold)
+        $wzTestInfo = New-WzText $wzS5 '' 120 200
+
+        # gemeinsamer Verbindungstest (Seite 5 und 6): WLAN direkt, Bluetooth im Hintergrund mit Timer
+        $script:WzVerbunden = $false
+        $script:WzZiel = $null
+        $wzBtTimer = New-Object System.Windows.Forms.Timer
+        $wzBtTimer.Interval = 1000
+        $wzErfolg = {
+            param([string]$Weg, $Tage)
+            $script:WzVerbunden = $true
+            $script:AutoCodeFalsch = $false
+            $script:HandyKontakt = Get-Date
+            if (@($Tage).Count -gt 0) { Start-Hintergrundsync }
+            & $aktualisiere
+            & $zeigeStatus
+            $feW = Get-FensterEinst
+            $script:WzZiel.ForeColor = $wzGruen
+            $script:WzZiel.Text = ((Txt "{ok} Verbunden ({0}). Die App und der PC tauschen ab jetzt automatisch Daten aus.`r`n`r`n") -f $Weg) +
+                'Aus der App angekommen:' + "`r`n" +
+                '   Name: ' + $(if ($feW.Name) { $feW.Name } else { Txt '{-} noch leer {-}' }) + "`r`n" +
+                '   Personalnummer: ' + $(if ($feW.Personalnummer) { $feW.Personalnummer } else { Txt '{-} noch leer {-}' }) + "`r`n" +
+                '   Projekte: ' + @($feW.Projekte).Count + $(if (@($Tage).Count -gt 0) { "`r`n   Tage: " + @($Tage).Count } else { '' })
+            $wzTesten.Enabled = $true
+            $wzErneut.Enabled = $true
+            & $wzSeite6Laden
+        }
+        $wzFehler = {
+            param([string]$Text)
+            $script:WzZiel.ForeColor = $wzRot
+            $script:WzZiel.Text = $Text
+            $wzTesten.Enabled = $true
+            $wzErneut.Enabled = $true
+        }
+        $wzStarteBt = {
+            param([string]$Vorher)
+            $script:WzBtStart = Get-Date
+            $script:WzBtVorher = $Vorher
+            Start-Hintergrund 'BluetoothJetzt'
+            $script:WzZiel.ForeColor = [System.Drawing.SystemColors]::ControlText
+            $script:WzZiel.Text = $Vorher + (Txt 'Verbinde per Bluetooth mit dem Handy {.}')
+            $wzBtTimer.Start()
+        }
+        $wzBtTimer.Add_Tick({
+            $sek = [int]((Get-Date) - $script:WzBtStart).TotalSeconds
+            $erg = Get-BtErgebnis
+            $neuErg = $false
+            if ($erg -and $erg.Zeit) { try { $neuErg = ([datetime]::Parse([string]$erg.Zeit) -ge $script:WzBtStart.AddSeconds(-1)) } catch { } }
+            if (-not $neuErg) {
+                if ($sek -lt 100) { $script:WzZiel.Text = $script:WzBtVorher + (Txt "Verbinde per Bluetooth mit dem Handy {.} ($sek s)"); return }
+                $wzBtTimer.Stop()
+                & $wzFehler (Txt "Keine Antwort per Bluetooth.`r`n{*} Ist die App auf dem Handy offen (im Vordergrund)?`r`n{*} Sind Handy und PC gekoppelt (Schritt zur{ue}ck)?")
+                return
+            }
+            $wzBtTimer.Stop()
+            switch ([string]$erg.Ergebnis) {
+                'ok' { & $wzErfolg 'Bluetooth' @($erg.Tage | Where-Object { $_ }) }
+                'code' { & $wzFehler (Txt 'Der Code stimmt nicht. Bitte den Code aus der App genau abschreiben.') }
+                'nichtgefunden' { & $wzFehler (Txt "Das Handy wurde per Bluetooth nicht gefunden.`r`n{*} Ist die App auf dem Handy offen (im Vordergrund)?`r`n{*} Ist Bluetooth am Handy an?`r`n{*} Sind Handy und PC gekoppelt? (Schritt zur{ue}ck {->} Gekoppelte Ger{ae}te pr{ue}fen)") }
+                default { & $wzFehler ((Txt "Per Bluetooth hat es nicht geklappt:`r`n") + [string]$erg.Text + (Txt "`r`nIst die App auf dem Handy offen?")) }
+            }
+        })
+        $wzVerbindungTesten = {
+            param($Ziel)
+            $script:WzZiel = $Ziel
+            $code = (Get-FensterEinst).HandyCode
+            if ($wzCode.Text.Trim() -match '^\d{6}$') { $code = $wzCode.Text.Trim() }
+            if ($code -notmatch '^\d{6}$') {
+                & $wzFehler (Txt 'Bitte den 6-stelligen Code aus der App eintragen.')
+                return
+            }
+            $feT = Get-FensterEinst
+            if ($feT.HandyCode -ne $code) { $feT.HandyCode = $code; Save-FensterEinst $feT }
+            $wzTesten.Enabled = $false
+            $wzErneut.Enabled = $false
+            $verbT = Get-Verbindung
+            if ($verbT -eq 'BT') { & $wzStarteBt ''; return }
+            $Ziel.ForeColor = [System.Drawing.SystemColors]::ControlText
+            $Ziel.Text = Txt 'Suche das Handy im WLAN {.}'
+            [System.Windows.Forms.Application]::DoEvents()
+            try {
+                $ip = Find-HandyAdresse @($feT.HandyIp)
+                if (-not $ip) {
+                    if ($verbT -eq 'BEIDES') { & $wzStarteBt (Txt "Im WLAN nicht gefunden.`r`n"); return }
+                    & $wzFehler (Txt "Das Handy wurde im WLAN nicht gefunden.`r`n{*} Ist die App auf dem Handy offen?`r`n{*} Ist das Handy im Hotspot des PCs bzw. im selben WLAN?")
+                    return
+                }
+                $neuT = @(Invoke-HandyAbholung $ip $code)
+                & $wzErfolg 'WLAN' $neuT
+            } catch {
+                if ("$($_.Exception.Message)" -eq 'CODE' -or "$_" -eq 'CODE') { & $wzFehler (Txt 'Der Code stimmt nicht. Bitte den Code aus der App genau abschreiben.') }
+                else { & $wzFehler ((Txt 'Fehler: ') + $_.Exception.Message) }
+            }
+        }
+        $wzTesten.Add_Click({ & $wzVerbindungTesten $wzTestInfo })
+
+        # --- Seite 6: Daten aus der App
+        $wzS6 = New-WzSeite
+        [void](New-WzText $wzS6 ('Diese Angaben kommen aus der App und werden von hier in die Excel-Datei eingetragen. ' +
+            '{Ae}ndern kannst du sie nur in der App {-} danach auf "Erneut abgleichen" klicken.') 6)
+        $wzName = New-WzText $wzS6 '' 62 22
+        $wzPnr = New-WzText $wzS6 '' 86 22
+        [void](New-WzText $wzS6 'Projekte:' 116 22)
+        $wzProj = New-Object System.Windows.Forms.ListBox
+        $wzProj.Location = New-Object System.Drawing.Point(0, 140)
+        $wzProj.Size = New-Object System.Drawing.Size(620, 130)
+        $wzProj.IntegralHeight = $false
+        $wzS6.Controls.Add($wzProj)
+        $wzErneut = New-WzKnopf $wzS6 'Erneut abgleichen' 0 280 180
+        $wzErneutInfo = New-WzText $wzS6 '' 318 92
+        $wzErneut.Add_Click({ & $wzVerbindungTesten $wzErneutInfo })
+        $wzSeite6Laden = {
+            $feL = Get-FensterEinst
+            if ($feL.Name) { $wzName.ForeColor = [System.Drawing.SystemColors]::ControlText; $wzName.Text = 'Name:  ' + $feL.Name }
+            else { $wzName.ForeColor = $wzRot; $wzName.Text = Txt 'Name:  {-} fehlt: in der App eintragen' }
+            if ($feL.Personalnummer) { $wzPnr.ForeColor = [System.Drawing.SystemColors]::ControlText; $wzPnr.Text = 'Personalnummer:  ' + $feL.Personalnummer }
+            else { $wzPnr.ForeColor = $wzRot; $wzPnr.Text = Txt 'Personalnummer:  {-} fehlt: in der App eintragen' }
+            $wzProj.Items.Clear()
+            $offenL = @($feL.ProjekteAnHandy)
+            foreach ($p in @($feL.Projekte)) {
+                $z = [string]$p.Nummer + $(if ($p.Bezeichnung) { '   ' + $p.Bezeichnung } else { '' })
+                if ($offenL -contains ([string]$p.Nummer).ToUpper()) { $z += Txt '   (aus Excel {-} geht beim n{ae}chsten Abgleich in die App)' }
+                [void]$wzProj.Items.Add($z)
+            }
+            if ($wzProj.Items.Count -eq 0) { [void]$wzProj.Items.Add((Txt 'Noch keine Projekte {-} in der App anlegen oder im Monatsblatt der Excel-Datei eintragen.')) }
+        }
+
+        # --- Seite 7: Einstellungen
+        $wzS7 = New-WzSeite
+        [void](New-WzText $wzS7 'Zum Schluss ein paar Einstellungen (alles l{ae}sst sich sp{ae}ter unter "Einstellungen" {ae}ndern):' 6)
+        function New-WzHaken($Seite, [string]$Text, [int]$Y) {
+            $c = New-Object System.Windows.Forms.CheckBox
+            $c.Text = Txt $Text
+            $c.Location = New-Object System.Drawing.Point(0, $Y)
+            $c.AutoSize = $true
+            $Seite.Controls.Add($c)
+            return $c
+        }
+        $wzOptFenster = New-WzHaken $wzS7 'Fenster beim Anmelden anzeigen, solange heute noch kein KOMMEN erfasst ist' 44
+        $wzOptZu = New-WzHaken $wzS7 'Fenster automatisch schlie{ss}en (nach 30 Sekunden)' 74
+        $wzOptProjekt = New-WzHaken $wzS7 'Projektstunden in die Excel-Datei eintragen' 104
+        $wzOptUpdate = New-WzHaken $wzS7 'Updates des PC-Programms automatisch installieren' 134
+        [void](New-WzText $wzS7 ('Pause: bis 6 Stunden Anwesenheit 0:15, dar{ue}ber 0:45 {-} wird automatisch abgezogen. ' +
+            'Wochenenden und Feiertage werden {ue}bersprungen.') 176)
+
+        # --- Seite 8: Fertig
+        $wzS8 = New-WzSeite
+        $wzZusammen = New-WzText $wzS8 '' 6 330
+
+        $wzSeiten = @($wzS1, $wzS2, $wzS3, $wzS4, $wzS5, $wzS6, $wzS7, $wzS8)
+        $wzTitelListe = @('Willkommen', 'Excel-Datei', 'App aufs Handy', 'Handy und PC verbinden', 'Code eintragen und testen', 'Angaben aus der App', 'Einstellungen', 'Fertig')
+
+        $wzZeige = {
+            param([int]$i)
+            $script:WzSeite = $i
+            for ($k = 0; $k -lt $wzSeiten.Count; $k++) { $wzSeiten[$k].Visible = ($k -eq $i) }
+            $wzTitel.Text = Txt $wzTitelListe[$i]
+            $wzSchritt.Text = 'Schritt {0} von {1}' -f ($i + 1), $wzSeiten.Count
+            $wzZurueck.Enabled = ($i -gt 0)
+            $wzWeiter.Text = $(if ($i -eq $wzSeiten.Count - 1) { 'Fertig' } else { 'Weiter >' })
+            $wzForm.AcceptButton = $(if ($i -eq 4) { $wzTesten } else { $wzWeiter })
+            switch ($i) {
+                2 { if (-not $wzQr.Image) { try { $wzQr.Image = New-QrBild $AppDownload 230 } catch { } } }
+                3 {
+                    & $wzVerbAnzeige
+                    if (-not $wzBtListe.Text) { $wzBtPruefen.PerformClick() }
+                }
+                4 { if (-not $wzCode.Text) { $wzCode.Text = (Get-FensterEinst).HandyCode }; $wzCode.Focus() }
+                5 { & $wzSeite6Laden }
+                7 {
+                    $feZ = Get-FensterEinst
+                    $vb = @{ 'WLAN' = 'WLAN'; 'BT' = 'Bluetooth'; 'BEIDES' = 'WLAN und Bluetooth' }[(Get-Verbindung)]
+                    $wzZusammen.Text = Txt ("Geschafft! So ist alles eingerichtet:`r`n`r`n" +
+                        "{*}  Excel-Datei: " + (Get-DateiVorlage) + "`r`n" +
+                        "{*}  Verbindung zum Handy: " + $vb + $(if ($script:WzVerbunden) { ' {-} getestet {ok}' } else { ' {-} noch nicht getestet' }) + "`r`n" +
+                        "{*}  Name / Personalnr.: " + $(if ($feZ.Name) { $feZ.Name } else { '?' }) + ' / ' + $(if ($feZ.Personalnummer) { $feZ.Personalnummer } else { '?' }) + "`r`n" +
+                        "{*}  Projekte: " + @($feZ.Projekte).Count + "`r`n`r`n" +
+                        "So geht es weiter: Morgens in der App KOMMEN, abends GEHEN antippen. Ist die App offen, holt der PC die Zeiten " +
+                        "automatisch ab und tr{ae}gt sie in die Excel-Datei ein. Das Uhr-Symbol unten rechts neben der Uhr zeigt dir jederzeit den Stand.`r`n`r`n" +
+                        "Tipp: In der App unter Zahnrad {->} Sicherung einmal {Ue}Sicherung speichern{Ue} antippen.").Replace('{Ue}', '"')
+                }
+            }
+        }
+
+        # Beim Weitergehen speichern bzw. pruefen
+        $wzWeiter.Add_Click({
+            $i = $script:WzSeite
+            if ($i -eq 1) {
+                $v = & $wzVorlage
+                if (-not $v) {
+                    [void][System.Windows.Forms.MessageBox]::Show($wzForm, (Txt 'Bitte die Excel-Datei ausw{ae}hlen.'), 'Excel-Datei', 'OK', 'Information')
+                    return
+                }
+                if (-not (Test-Path -LiteralPath $v.Replace('{Jahr}', [string](Get-Date).Year))) {
+                    $a = [System.Windows.Forms.MessageBox]::Show($wzForm, (Txt "Die Datei wurde nicht gefunden. Trotzdem so speichern?`r`n(Z. B. wenn das Netzlaufwerk gerade nicht verbunden ist.)"), 'Excel-Datei', 'YesNo', 'Question')
+                    if ($a -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+                }
+                $feS = Get-FensterEinst; $feS.ExcelDatei = $v; Save-FensterEinst $feS
+                Write-Protokoll "Einrichtungsassistent: Excel-Datei $v"
+            }
+            if ($i -eq 3) {
+                $feS = Get-FensterEinst
+                $feS.Optionen['Verbindung'] = $(if ($wzRbBt.Checked) { 'BT' } elseif ($wzRbWlan.Checked) { 'WLAN' } else { 'BEIDES' })
+                Save-FensterEinst $feS
+                $script:Einst = Get-Einstellungen
+            }
+            if ($i -eq 4 -and -not $script:WzVerbunden) {
+                $a = [System.Windows.Forms.MessageBox]::Show($wzForm, (Txt "Die Verbindung wurde noch nicht erfolgreich getestet.`r`nTrotzdem weiter? (Testen kannst du sp{ae}ter auch unter {Ue}Vom Handy {ue}bernehmen{Ue}.)").Replace('{Ue}', '"'), 'Verbindung', 'YesNo', 'Question')
+                if ($a -ne [System.Windows.Forms.DialogResult]::Yes) { return }
+                if ($wzCode.Text.Trim() -match '^\d{6}$') { $feS = Get-FensterEinst; $feS.HandyCode = $wzCode.Text.Trim(); Save-FensterEinst $feS }
+            }
+            if ($i -eq 6) {
+                $feS = Get-FensterEinst
+                $feS.Optionen['FensterBeimStart'] = $wzOptFenster.Checked
+                $feS.Optionen['ProjektstundenEintragen'] = $wzOptProjekt.Checked
+                $feS.AutomatischSchliessen = $wzOptZu.Checked
+                $feS.AutoUpdate = $wzOptUpdate.Checked
+                Save-FensterEinst $feS
+                $script:Einst = Get-Einstellungen
+            }
+            if ($i -eq $wzSeiten.Count - 1) {
+                $feS = Get-FensterEinst
+                $feS.Optionen['EinrichtungFertig'] = $true
+                Save-FensterEinst $feS
+                Write-Protokoll 'Einrichtungsassistent abgeschlossen.'
+                $wzBtTimer.Stop()
+                $wzForm.Hide()
+                Start-Hintergrundsync
+                $script:LetzterVersuch = Get-Date
+                & $aktualisiere
+                & $zeigeStatus
+                & $zeigen
+                return
+            }
+            & $wzZeige ($i + 1)
+        })
+        $wzZurueck.Add_Click({ if ($script:WzSeite -gt 0) { & $wzZeige ($script:WzSeite - 1) } })
+        $wzAbbrechen.Add_Click({ $wzForm.Close() })
+        $wzForm.Add_FormClosing({
+            if ($script:Beenden) { return }
+            if ($_.CloseReason -eq 'UserClosing') {
+                $_.Cancel = $true
+                $a = [System.Windows.Forms.MessageBox]::Show($wzForm, (Txt "Einrichtung abbrechen?`r`nBisher Eingegebenes bleibt gespeichert. Den Assistenten kannst du jederzeit wieder starten: Rechtsklick auf das Uhr-Symbol {->} Einrichtungsassistent."), 'Einrichtungsassistent', 'YesNo', 'Question')
+                if ($a -eq [System.Windows.Forms.DialogResult]::Yes) { $wzBtTimer.Stop(); $wzForm.Hide() }
+            }
+        })
+
+        $zeigeAssistent = {
+            # Felder mit dem aktuellen Stand fuellen
+            $vorl = Get-DateiVorlage
+            $wzJahr.Checked = ($vorl -like '*{Jahr}*')
+            $wzPfad.Text = $vorl.Replace('{Jahr}', [string](Get-Date).Year)
+            & $wzZeigePfad
+            switch (Get-Verbindung) { 'WLAN' { $wzRbWlan.Checked = $true } 'BEIDES' { $wzRbBeide.Checked = $true } default { $wzRbBt.Checked = $true } }
+            $o = Get-Einstellungen
+            $feA = Get-FensterEinst
+            $wzOptFenster.Checked = [bool]$o.FensterBeimStart
+            $wzOptProjekt.Checked = [bool]$o.ProjektstundenEintragen
+            $wzOptZu.Checked = [bool]$feA.AutomatischSchliessen
+            $wzOptUpdate.Checked = [bool]$feA.AutoUpdate
+            $wzCode.Text = $feA.HandyCode
+            $script:WzVerbunden = $false
+            $wzTestInfo.Text = ''; $wzErneutInfo.Text = ''
+            & $wzZeige 0
+            $wzForm.Show(); $wzForm.WindowState = 'Normal'; $wzForm.BringToFront(); $wzForm.Activate()
+        }
+
         # Menue am Symbol
         $menu = New-Object System.Windows.Forms.ContextMenuStrip
         [void]$menu.Items.Add(([char]0x00D6 + 'ffnen'), $null, { & $zeigen })
         [void]$menu.Items.Add(('Vom Handy ' + [char]0x00FC + 'bernehmen ...'), $null, { & $zeigeHandy })
         [void]$menu.Items.Add('Einstellungen ...', $null, { & $zeigeEinstellungen })
+        [void]$menu.Items.Add('Einrichtungsassistent ...', $null, { & $zeigeAssistent })
         [void]$menu.Items.Add('Anleitung ...', $null, { Show-Anleitung })
         [void]$menu.Items.Add('Bluetooth testen ...', $null, {
             Start-Hintergrund 'BluetoothTest'
@@ -3677,9 +4518,14 @@ function Start-App([string]$Modus) {
             $usStart.Gemeldet = $true
             try { ($usStart | ConvertTo-Json) | Set-Content -LiteralPath $UpdateStatusDatei -Encoding UTF8 } catch { }
         }
-        if ($Modus -eq 'Zeigen' -or ((& $brauchtBeginn) -and (Test-FensterBeimStart))) { & $zeigen }
+        # Erstinbetriebnahme: Excel-Datei oder Handy-Code fehlen noch -> Einrichtungsassistent
+        $ersteinrichtung = (-not (Test-EinrichtungFertig)) -and ((-not (Get-DateiVorlage)) -or ((Get-FensterEinst).HandyCode -notmatch '^\d{6}$'))
+        if ($ersteinrichtung) {
+            Write-Protokoll 'Einrichtung noch nicht abgeschlossen - starte den Einrichtungsassistenten.'
+            & $zeigeAssistent
+        } elseif ($Modus -eq 'Zeigen' -or ((& $brauchtBeginn) -and (Test-FensterBeimStart))) { & $zeigen }
         # Noch keine Excel-Datei gewaehlt? Dann gleich die Einstellungen oeffnen.
-        if (-not (Get-DateiVorlage)) {
+        if (-not $ersteinrichtung -and -not (Get-DateiVorlage)) {
             Write-Protokoll 'Keine Excel-Datei eingestellt - oeffne die Einstellungen.'
             & $zeigeEinstellungen
             $eErgebnis.ForeColor = [System.Drawing.Color]::DarkRed
