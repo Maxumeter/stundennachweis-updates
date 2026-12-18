@@ -2133,11 +2133,12 @@ th { background: #eef4fa; }
 <h2 id="uebertragung">6. &Uuml;bertragung Handy &rarr; PC</h2>
 <p>Die &Uuml;bertragung l&auml;uft <b>automatisch</b>. Voraussetzungen:</p>
 <ul>
-<li>Die App ist <b>ge&ouml;ffnet</b> (im Vordergrund).</li>
+<li>Die App ist <b>ge&ouml;ffnet</b> (im Vordergrund) &ndash; <b>oder</b> du hast in den letzten 1,5 Stunden <b>KOMMEN</b> getippt.</li>
 <li>Das Handy ist im WLAN des PCs: am einfachsten im <b>Hotspot des PCs</b> &ndash; den schaltet das Programm beim Start selbst ein. WLAN-Name und Passwort siehst du, wenn du mit der Maus &uuml;ber &bdquo;Hotspot an&ldquo; in der Statusleiste f&auml;hrst. Alternativ: gleiches WLAN oder Hotspot des Handys.</li>
 <li>PC und App sind einmal gekoppelt (Code, siehe 3).</li>
 </ul>
 <p><b>Per Bluetooth:</b> Zus&auml;tzlich kann das Handy die Daten per Bluetooth an den PC geben. Handy und PC daf&uuml;r einmal koppeln (am PC: Einstellungen &rarr; Bluetooth &rarr; Ger&auml;t hinzuf&uuml;gen); der PC holt die Daten dann automatisch ab, solange die App offen ist. <b>Wichtig:</b> In den Bluetooth-Einstellungen des Handys <b>nicht</b> auf den PC tippen &ndash; die Meldung &bdquo;Verbindung kann nicht hergestellt werden&ldquo; ist dort normal, denn der PC verbindet sich selbst. Ob alles bereit ist, zeigt die App unter &bdquo;&Uuml;bertragung / Status&ldquo; in der Zeile &bdquo;Bluetooth&ldquo;. Der PC braucht einmal den 6-stelligen Code (per WLAN oder unter &bdquo;Vom Handy &uuml;bernehmen&ldquo; &rarr; &bdquo;Code speichern&ldquo;). Ein- und ausschalten l&auml;sst sich das am PC unter &bdquo;Einstellungen&ldquo; (&bdquo;Auch per Bluetooth &uuml;bertragen&ldquo;). Klappt es nicht: Rechtsklick auf das Uhr-Symbol &rarr; <b>Bluetooth testen &hellip;</b> (App dabei offen lassen) &ndash; das Ergebnis zeigt genau, an welchem Schritt es h&auml;ngt.</p>
+<div class="box"><b>Nach KOMMEN auch im Hintergrund:</b> Nach KOMMEN wartet die App bis zu <b>1,5 Stunden</b> im Hintergrund auf den PC &ndash; per WLAN und Bluetooth, auch bei ausgeschaltetem Bildschirm. Solange steht oben in der Benachrichtigungsleiste &bdquo;Wartet auf den PC&ldquo;. Sobald der PC die Kommen-Zeit abgeholt hat, endet das von selbst; mit &bdquo;Beenden&ldquo; in der Benachrichtigung auch vorher. Nur KOMMEN l&ouml;st das aus &ndash; GEHEN und &Auml;nderungen an einem Tag werden beim n&auml;chsten &Ouml;ffnen der App (oder beim n&auml;chsten KOMMEN) &uuml;bertragen.</div>
 <p>Der PC schaut alle 15 Sekunden nach. Danach siehst du in der App &bdquo;Alles beim PC&ldquo;, am PC den Hinweis &bdquo;Vom Handy &uuml;bernommen&ldquo;. &Uuml;bertragen werden Zeiten, Projektverteilung, Projektliste, Name und Personalnummer.</p>
 
 <h2 id="projekte">7. Projekte und Stunden</h2>
